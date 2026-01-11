@@ -1,0 +1,5 @@
+streamlit
+dashscope
+python-docx
+lameenc
+openai

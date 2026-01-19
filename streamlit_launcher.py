@@ -10,6 +10,8 @@ import webbrowser
 import time
 from pathlib import Path
 import socket
+import threading
+import requests
 
 def find_free_port():
     """Find a free port to run Streamlit on"""
@@ -18,6 +20,19 @@ def find_free_port():
         s.listen(1)
         port = s.getsockname()[1]
     return port
+
+def wait_for_server(url, timeout=30):
+    """Wait for the server to be ready"""
+    start_time = time.time()
+    while time.time() - start_time < timeout:
+        try:
+            response = requests.get(url, timeout=1)
+            if response.status_code == 200:
+                return True
+        except:
+            pass
+        time.sleep(0.5)
+    return False
 
 def main():
     # Get the directory of the executable
@@ -37,11 +52,6 @@ def main():
     port = find_free_port()
     print(f"Starting server on port {port}...")
     
-    # Set environment variables for Streamlit
-    os.environ['STREAMLIT_SERVER_HEADLESS'] = 'true'
-    os.environ['STREAMLIT_SERVER_PORT'] = str(port)
-    os.environ['STREAMLIT_BROWSER_GATHER_USAGE_STATS'] = 'false'
-    
     # Path to the Streamlit app
     streamlit_script = application_path / 'web' / 'streamlit_app.py'
     
@@ -54,72 +64,81 @@ def main():
     
     # Start Streamlit in a subprocess
     try:
-        # Build the command
-        if getattr(sys, 'frozen', False):
-            # When frozen, use the bundled Python interpreter
-            cmd = [
-                sys.executable,
-                '-m', 'streamlit', 'run',
-                str(streamlit_script),
-                '--server.headless=true',
-                f'--server.port={port}',
-                '--browser.gatherUsageStats=false',
-                '--server.address=localhost'
-            ]
-        else:
-            # When running as script, use streamlit command
-            cmd = [
-                'streamlit', 'run',
-                str(streamlit_script),
-                '--server.headless=true',
-                f'--server.port={port}',
-                '--browser.gatherUsageStats=false',
-                '--server.address=localhost'
-            ]
+        # Build the command - use sys.executable to ensure we use the bundled Python
+        cmd = [
+            sys.executable,
+            '-m', 'streamlit', 'run',
+            str(streamlit_script),
+            '--server.headless=true',
+            f'--server.port={port}',
+            '--server.address=localhost',
+            '--browser.gatherUsageStats=false',
+            '--server.runOnSave=false',  # Prevent auto-restart
+            '--server.fileWatcherType=none'  # Disable file watching
+        ]
         
         print("Starting Streamlit server...")
-        process = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            bufsize=1
-        )
+        print("Command:", ' '.join(cmd))
         
-        # Wait a bit for the server to start
-        print("Waiting for server to initialize...")
-        time.sleep(5)
+        # Use CREATE_NO_WINDOW flag on Windows to hide the console window
+        if sys.platform == 'win32':
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            process = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                startupinfo=startupinfo
+            )
+        else:
+            process = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True
+            )
         
-        # Open browser
+        # Wait for server to be ready
         url = f'http://localhost:{port}'
-        print(f"\nOpening browser at: {url}")
-        print("\n" + "=" * 60)
-        print("Application is running!")
-        print("=" * 60)
-        print("\nTo stop the application:")
-        print("1. Close this window")
-        print("2. Or press Ctrl+C")
-        print("\n" + "=" * 60 + "\n")
+        print("Waiting for server to initialize...")
         
-        webbrowser.open(url)
-        
-        # Keep the process running and show output
-        while True:
-            if process.poll() is not None:
-                break
-            time.sleep(1)
-        
-        # If process ended, show error
-        stdout, stderr = process.communicate()
-        if process.returncode != 0:
-            print("\nERROR: Streamlit process ended unexpectedly")
+        if wait_for_server(url, timeout=30):
+            print(f"\n✓ Server is ready!")
+            print(f"Opening browser at: {url}")
+            print("\n" + "=" * 60)
+            print("Application is running!")
+            print("=" * 60)
+            print("\nTo stop the application:")
+            print("1. Close this window")
+            print("2. Or press Ctrl+C")
+            print("\n" + "=" * 60 + "\n")
+            
+            # Open browser only once
+            webbrowser.open(url)
+        else:
+            print("\n✗ Server failed to start within 30 seconds")
+            stdout, stderr = process.communicate(timeout=2)
             print("STDOUT:", stdout)
             print("STDERR:", stderr)
             input("\nPress Enter to exit...")
+            sys.exit(1)
+        
+        # Keep the process running
+        print("Server is running... (console output hidden for cleaner experience)")
+        try:
+            process.wait()
+        except KeyboardInterrupt:
+            print("\n\nShutting down...")
+            process.terminate()
+            process.wait(timeout=5)
+            print("Application closed.")
             
     except KeyboardInterrupt:
         print("\n\nShutting down...")
-        process.terminate()
+        if 'process' in locals():
+            process.terminate()
+            process.wait(timeout=5)
         print("Application closed.")
     except Exception as e:
         print(f"\nERROR: {e}")

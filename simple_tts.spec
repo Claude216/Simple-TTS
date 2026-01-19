@@ -5,7 +5,7 @@ This bundles the Streamlit app into a standalone Windows executable
 """
 
 import sys
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 block_cipher = None
 
@@ -13,6 +13,12 @@ block_cipher = None
 streamlit_datas = collect_data_files('streamlit', include_py_files=True)
 altair_datas = collect_data_files('altair')
 dashscope_datas = collect_data_files('dashscope', include_py_files=True)
+
+# Collect package metadata (required for importlib.metadata)
+streamlit_metadata = copy_metadata('streamlit')
+altair_metadata = copy_metadata('altair')
+click_metadata = copy_metadata('click')
+tornado_metadata = copy_metadata('tornado')
 
 # Collect all submodules
 streamlit_hiddenimports = collect_submodules('streamlit')
@@ -22,7 +28,7 @@ openai_hiddenimports = collect_submodules('openai')
 datas = [
     ('web', 'web'),
     ('demo', 'demo'),
-] + streamlit_datas + altair_datas + dashscope_datas
+] + streamlit_datas + altair_datas + dashscope_datas + streamlit_metadata + altair_metadata + click_metadata + tornado_metadata
 
 # Define all hidden imports (packages not automatically detected)
 hiddenimports = [

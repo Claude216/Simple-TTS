@@ -9,10 +9,17 @@ import logging
 from typing import Dict, List, Any
 from dotenv import load_dotenv
 
-from extractor import DocumentExtractor
-from prescanner import Prescanner
-from tts_generator import RateLimitedTTS, TTSTask
-from audio_processor import ChunkedAudioMerger, AudioProcessor
+# Handle both direct execution and module imports
+try:
+    from .extractor import DocumentExtractor
+    from .prescanner import Prescanner
+    from .tts_generator import RateLimitedTTS, TTSTask
+    from .audio_processor import ChunkedAudioMerger, AudioProcessor
+except ImportError:
+    from extractor import DocumentExtractor
+    from prescanner import Prescanner
+    from tts_generator import RateLimitedTTS, TTSTask
+    from audio_processor import ChunkedAudioMerger, AudioProcessor
 
 logging.basicConfig(
     level=logging.INFO,
@@ -24,12 +31,14 @@ logger = logging.getLogger(__name__)
 class TTSPipeline:
     """Complete TTS audio generation pipeline"""
     
-    def __init__(self, config_path: str = 'config.json'):
+    def __init__(self, config_path: str = 'config.json', deepseek_api_key: str = None, dashscope_api_key: str = None):
         """
         Initialize pipeline with configuration
         
         Args:
             config_path: Path to configuration file
+            deepseek_api_key: DeepSeek API key (optional, will use env var if not provided)
+            dashscope_api_key: Dashscope/Qwen TTS API key (optional, will use env var if not provided)
         """
         # Load environment variables from parent directory (root) or current directory
         env_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), '.env')
@@ -44,14 +53,14 @@ class TTSPipeline:
         with open(config_path, 'r') as f:
             self.config = json.load(f)
             
-        # Get API keys (support both old and new key names)
-        self.deepseek_api_key = os.getenv('DEEPSEEK_API_KEY')
-        self.dashscope_api_key = os.getenv('DASHSCOPE_API_KEY') or os.getenv('QWEN3TTS_API_KEY_CN')
+        # Get API keys - prioritize passed parameters, fall back to environment
+        self.deepseek_api_key = deepseek_api_key or os.getenv('DEEPSEEK_API_KEY')
+        self.dashscope_api_key = dashscope_api_key or os.getenv('DASHSCOPE_API_KEY') or os.getenv('QWEN3TTS_API_KEY_CN')
         
         if not self.deepseek_api_key:
-            raise ValueError("DEEPSEEK_API_KEY not found in environment")
+            raise ValueError("DEEPSEEK_API_KEY not found in environment or parameters")
         if not self.dashscope_api_key:
-            raise ValueError("DASHSCOPE_API_KEY (or QWEN3TTS_API_KEY_CN) not found in environment")
+            raise ValueError("DASHSCOPE_API_KEY (or QWEN3TTS_API_KEY_CN) not found in environment or parameters")
             
         # Initialize components
         self.prescanner = Prescanner(self.deepseek_api_key)
@@ -60,13 +69,14 @@ class TTSPipeline:
         
         logger.info("Pipeline initialized successfully")
         
-    def process_document(self, docx_path: str, output_dir: str = 'output') -> str:
+    def process_document(self, docx_path: str, output_dir: str = 'output', custom_prompt: str = None) -> str:
         """
         Process a docx file and generate final audio
         
         Args:
             docx_path: Path to input docx file
             output_dir: Directory for output files
+            custom_prompt: Optional custom instructions for AI processing
             
         Returns:
             Path to final MP3 file
@@ -88,9 +98,13 @@ class TTSPipeline:
             logger.info("STEP 2: AI Content Analysis")
             logger.info("=" * 80)
             
+            if custom_prompt:
+                logger.info(f"Using custom instructions: {custom_prompt}")
+            
             analysis = self.prescanner.analyze_document(
                 text_content,
-                structured_input=extraction.get('structure')
+                structured_input=extraction.get('structure'),
+                custom_prompt=custom_prompt
             )
             
             tasks = analysis.get('tasks', [])

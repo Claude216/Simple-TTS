@@ -14,6 +14,7 @@ A sophisticated, AI-powered pipeline for generating professional listening compr
 - 🔁 **Smart Repetition** - Auto-detects "twice" instructions and duplicates content
 - 📝 **English-Only Output** - Converts numbers to words ("1" → "one")
 - 🎧 **MP3 Output** - Pure Python audio processing (no ffmpeg required)
+- 🔑 **User API Keys** - Web apps require users to provide their own API keys (no server-side keys)
 - 🌐 **Web Interface** - Both Flask and Streamlit apps available
 - 🐳 **Docker Ready** - Easy deployment to any cloud platform
 
@@ -22,9 +23,9 @@ A sophisticated, AI-powered pipeline for generating professional listening compr
 ### Prerequisites
 
 - Python 3.10+
-- API Keys:
-  - **DEEPSEEK_API_KEY** - For AI document analysis
-  - **QWEN3TTS_API_KEY_CN** - For TTS generation (CN endpoint)
+- API Keys (Get your own):
+  - **DeepSeek API Key** - Get at [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys)
+  - **Qwen TTS API Key** - Get at [Alibaba Cloud DashScope](https://help.aliyun.com/zh/dashscope/developer-reference/activate-dashscope-and-create-an-api-key)
 
 ### Installation
 
@@ -36,10 +37,12 @@ cd Simple-TTS
 # Install dependencies
 pip install -r requirements.txt
 
-# Configure environment
+# For CLI usage, configure environment (optional for web apps)
 cp .env.example .env
-# Edit .env and add your API keys
+# Edit .env and add your API keys (only needed for CLI)
 ```
+
+> **Note:** Web applications (Flask/Streamlit) require users to provide their own API keys through the web interface. The `.env` file is only needed for command-line usage.
 
 ### Usage Options
 
@@ -56,7 +59,7 @@ Output: `demo/output/final.mp3`
 
 ```bash
 # Quick start
-./start_streamlit.sh
+bash start_streamlit.sh
 
 # Or manually
 streamlit run web/streamlit_app.py
@@ -64,17 +67,21 @@ streamlit run web/streamlit_app.py
 
 Visit: `http://localhost:8501`
 
+**Enter your API keys in the sidebar before uploading files.**
+
 #### 3. Flask Web App (Production)
 
 ```bash
 # Quick start
-./start_webapp.sh
+bash start_webapp.sh
 
 # Or manually
 python web/webapp.py
 ```
 
 Visit: `http://localhost:5000`
+
+**Enter your API keys in the web form before uploading files.**
 
 #### 4. Docker Deployment
 

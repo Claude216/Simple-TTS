@@ -52,22 +52,29 @@ def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
-def process_document_task(job_id, docx_path, output_dir):
+def process_document_task(job_id, docx_path, output_dir, deepseek_key=None, qwen_key=None, custom_prompt=None):
     """Background task to process document"""
     try:
         jobs[job_id]['status'] = 'processing'
         jobs[job_id]['progress'] = 'Initializing pipeline...'
         logger.info(f"Job {job_id}: Initializing pipeline")
         
-        # Initialize pipeline with config from demo
+        # Initialize pipeline with config from demo and user-provided API keys
         config_path = os.path.join('demo', 'config.json')
-        pipeline = TTSPipeline(config_path=config_path)
+        pipeline = TTSPipeline(
+            config_path=config_path,
+            deepseek_api_key=deepseek_key,
+            dashscope_api_key=qwen_key
+        )
         
         jobs[job_id]['progress'] = 'Extracting document content...'
         logger.info(f"Job {job_id}: Starting document processing")
         
-        # Process document
-        final_output = pipeline.process_document(docx_path, output_dir)
+        if custom_prompt:
+            logger.info(f"Job {job_id}: Using custom prompt: {custom_prompt}")
+        
+        # Process document with custom prompt
+        final_output = pipeline.process_document(docx_path, output_dir, custom_prompt=custom_prompt)
         
         # Get file info
         file_size = os.path.getsize(final_output) / (1024 * 1024)  # MB
@@ -109,6 +116,17 @@ def upload_file():
         if not allowed_file(file.filename):
             return jsonify({'error': 'Invalid file type. Only .docx files are allowed'}), 400
         
+        # Get API keys from form data
+        deepseek_key = request.form.get('deepseek_key', '').strip()
+        qwen_key = request.form.get('qwen_key', '').strip()
+        custom_prompt = request.form.get('custom_prompt', '').strip()
+        
+        # Validate API keys
+        if not deepseek_key:
+            return jsonify({'error': 'DeepSeek API key is required'}), 400
+        if not qwen_key:
+            return jsonify({'error': 'Qwen TTS API key is required'}), 400
+        
         # Generate unique job ID
         job_id = str(uuid.uuid4())
         
@@ -134,10 +152,10 @@ def upload_file():
             'output_dir': output_dir
         }
         
-        # Start background processing
+        # Start background processing with API keys and custom prompt
         thread = threading.Thread(
             target=process_document_task,
-            args=(job_id, upload_path, output_dir)
+            args=(job_id, upload_path, output_dir, deepseek_key, qwen_key, custom_prompt)
         )
         thread.daemon = True
         thread.start()

@@ -6,11 +6,11 @@ A simple and beautiful Streamlit web interface for local testing of the Simple-T
 
 ```bash
 # Option 1: Use the start script (easiest)
-./start_streamlit.sh
+bash start_streamlit.sh
 
 # Option 2: Manual start
 pip install streamlit
-streamlit run streamlit_app.py
+streamlit run web/streamlit_app.py
 ```
 
 Visit: `http://localhost:8501`
@@ -19,7 +19,8 @@ Visit: `http://localhost:8501`
 
 ### User Interface
 - 🎨 **Beautiful Design** - Gradient headers, clean layout
-- 📤 **Easy Upload** - Simple file uploader with drag-and-drop support
+- � **User API Keys** - Secure password inputs for your API keys
+- �📤 **Easy Upload** - Simple file uploader with drag-and-drop support
 - 📊 **Real-time Progress** - Progress bar and status updates
 - 🎵 **Audio Preview** - Built-in audio player
 - ⬇️ **Download** - One-click MP3 download
@@ -42,6 +43,7 @@ Visit: `http://localhost:8501`
 
 ### Main Interface
 - Gradient header with project branding
+- API key inputs with registration links
 - File uploader with size and type display
 - Generate button with processing status
 
@@ -57,37 +59,44 @@ Visit: `http://localhost:8501`
 
 ## Configuration
 
-The app automatically loads API keys from `.env` file:
+### API Keys (Required)
+You need to provide your own API keys in the sidebar:
 
-```bash
-DEEPSEEK_API_KEY=sk-your-deepseek-key
-QWEN3TTS_API_KEY_CN=sk-your-qwen-key
-```
+- **DeepSeek API Key** - Get yours at [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys)
+- **Qwen TTS API Key (DashScope)** - Get yours at [Alibaba Cloud DashScope](https://help.aliyun.com/zh/dashscope/developer-reference/activate-dashscope-and-create-an-api-key)
+
+> **Note:** Keys are stored only in your browser session and are not saved anywhere. You'll need to re-enter them each time you start a new session.
 
 ### API Key Status
-The sidebar shows whether API keys are properly configured:
-- ✅ Green checkmark = Key loaded
-- ❌ Red X = Key missing
+The sidebar shows validation status:
+- ✅ Green checkmark = Both keys provided
+- ⚠️ Yellow warning = One or both keys missing
+- ℹ️ Info = Waiting for keys
 
 ## Usage
 
 1. **Start the app**
    ```bash
-   ./start_streamlit.sh
+   bash start_streamlit.sh
    ```
 
 2. **Open browser**
    - Navigate to `http://localhost:8501`
+   
+3. **Enter API Keys**
+   - In the sidebar, paste your DeepSeek API key
+   - Paste your Qwen TTS API key
+   - Click the links if you need to register for API keys
 
-3. **Upload document**
+4. **Upload document**
    - Click "Browse files" or drag and drop
    - Select a DOCX file
 
-4. **Generate audio**
+5. **Generate audio**
    - Click "🎵 Generate Audio" button
    - Wait 2-5 minutes for processing
 
-5. **Preview and download**
+6. **Preview and download**
    - Listen to audio in the player
    - Click "⬇️ Download MP3" to save
 

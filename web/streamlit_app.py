@@ -12,12 +12,118 @@ import tempfile
 from datetime import datetime
 from dotenv import load_dotenv
 
-# Import pipeline components from demo
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'demo'))
-from pipeline import TTSPipeline
+# Add parent directory to path for demo imports
+parent_dir = os.path.dirname(os.path.dirname(__file__))
+sys.path.insert(0, parent_dir)
+from demo.pipeline import TTSPipeline
 
-# Load environment variables
+# Load environment variables (for local testing only - not used in production)
 load_dotenv()
+
+# Language translations
+TRANSLATIONS = {
+    'en': {
+        'page_title': 'Simple-TTS - Listening Exam Audio Generator',
+        'main_header': '🎧 Simple-TTS',
+        'sub_header': 'Generate professional listening exam audio from DOCX files',
+        'language': 'Language',
+        'api_keys_header': '🔑 API Keys Required',
+        'deepseek_label': 'DeepSeek API Key',
+        'qwen_label': 'Qwen TTS API Key (DashScope)',
+        'get_key': 'Get your key',
+        'keys_provided': 'Both API keys provided',
+        'keys_missing': 'Both API keys are required',
+        'keys_prompt': 'Please provide both API keys above',
+        'upload_header': '📤 Upload Document',
+        'upload_help': 'Upload a DOCX file containing listening comprehension exam content',
+        'generate_button': '🎵 Generate Audio',
+        'provide_keys_error': 'Please provide both API keys in the sidebar before uploading.',
+        'upload_file_error': 'Please upload a DOCX file first.',
+        'success_header': '✅ Audio Generated Successfully!',
+        'preview_audio': 'Preview Audio',
+        'download_button': '⬇️ Download MP3',
+        'file_info': 'File',
+        'file_size': 'Size',
+        'features_tab': '📖 Features',
+        'help_tab': '❓ Help',
+        'generate_tab': '🎵 Generate Audio',
+        'initializing': 'Initializing pipeline...',
+        'extracting': 'Extracting document content...',
+        'processing': 'Processing document... This may take 2-5 minutes.',
+        'completed': 'Processing completed!',
+        'error_occurred': 'An error occurred'
+    },
+    'zh': {
+        'page_title': 'Simple-TTS - 听力考试音频生成器',
+        'main_header': '🎧 Simple-TTS',
+        'sub_header': '从 DOCX 文件生成专业的听力考试音频',
+        'language': '语言',
+        'api_keys_header': '🔑 需要 API 密钥',
+        'deepseek_label': 'DeepSeek API 密钥',
+        'qwen_label': '通义千问 TTS API 密钥 (灵积)',
+        'get_key': '获取密钥',
+        'keys_provided': '已提供两个 API 密钥',
+        'keys_missing': '需要提供两个 API 密钥',
+        'keys_prompt': '请在上方提供两个 API 密钥',
+        'upload_header': '📤 Upload Document',
+        'upload_help': 'Upload a DOCX file containing listening comprehension exam content',
+        'generate_button': '🎵 Generate Audio',
+        'provide_keys_error': 'Please provide both API keys in the sidebar before uploading.',
+        'upload_file_error': 'Please upload a DOCX file first.',
+        'success_header': '✅ Audio Generated Successfully!',
+        'preview_audio': 'Preview Audio',
+        'download_button': '⬇️ Download MP3',
+        'file_info': 'File',
+        'file_size': 'Size',
+        'features_tab': '📖 Features',
+        'help_tab': '❓ Help',
+        'generate_tab': '🎵 Generate Audio',
+        'initializing': 'Initializing pipeline...',
+        'extracting': 'Extracting document content...',
+        'processing': 'Processing document... This may take 2-5 minutes.',
+        'completed': 'Processing completed!',
+        'error_occurred': 'An error occurred',
+        'custom_prompt_header': '📝 Custom Instructions (Optional)',
+        'custom_prompt_label': 'Additional instructions for AI processing',
+        'custom_prompt_placeholder': 'Example: "Focus on clear pronunciation for non-native speakers" or "Add extra emphasis on numbers and dates"',
+        'custom_prompt_help': 'Provide additional context or instructions to help the AI better understand and process your document for higher quality audio output.'
+    },
+    'zh': {
+        'page_title': 'Simple-TTS - 听力考试音频生成器',
+        'main_header': '🎧 Simple-TTS',
+        'sub_header': '从 DOCX 文件生成专业的听力考试音频',
+        'language': '语言',
+        'api_keys_header': '🔑 需要 API 密钥',
+        'deepseek_label': 'DeepSeek API 密钥',
+        'qwen_label': '通义千问 TTS API 密钥 (灵积)',
+        'get_key': '获取密钥',
+        'keys_provided': '已提供两个 API 密钥',
+        'keys_missing': '需要提供两个 API 密钥',
+        'keys_prompt': '请在上方提供两个 API 密钥',
+        'upload_header': '📤 上传文档',
+        'upload_help': '上传包含听力理解考试内容的 DOCX 文件',
+        'generate_button': '🎵 生成音频',
+        'provide_keys_error': '请先在侧边栏提供两个 API 密钥。',
+        'upload_file_error': '请先上传 DOCX 文件。',
+        'success_header': '✅ 音频生成成功！',
+        'preview_audio': '预览音频',
+        'download_button': '⬇️ 下载 MP3',
+        'file_info': '文件',
+        'file_size': '大小',
+        'features_tab': '📖 功能特性',
+        'help_tab': '❓ 帮助',
+        'generate_tab': '🎵 生成音频',
+        'initializing': '正在初始化流程...',
+        'extracting': '正在提取文档内容...',
+        'processing': '正在处理文档... 这可能需要 2-5 分钟。',
+        'completed': '处理完成！',
+        'error_occurred': '发生错误',
+        'custom_prompt_header': '📝 自定义说明（可选）',
+        'custom_prompt_label': 'AI 处理的额外说明',
+        'custom_prompt_placeholder': '例如："注重清晰发音，适合非母语者" 或 "强调数字和日期的发音"',
+        'custom_prompt_help': '提供额外的上下文或说明，帮助 AI 更好地理解和处理您的文档，以获得更高质量的音频输出。'
+    }
+}
 
 # Page configuration
 st.set_page_config(
@@ -79,15 +185,42 @@ if 'output_file' not in st.session_state:
     st.session_state.output_file = None
 if 'error' not in st.session_state:
     st.session_state.error = None
+if 'language' not in st.session_state:
+    st.session_state.language = 'en'
+if 'custom_prompt' not in st.session_state:
+    st.session_state.custom_prompt = ""
+
+# Get current language translations
+t = TRANSLATIONS.get(st.session_state.language, TRANSLATIONS['en'])
 
 # Header
-st.markdown('<h1 class="main-header">🎧 Simple-TTS</h1>', unsafe_allow_html=True)
-st.markdown('<p class="sub-header">Generate professional listening exam audio from DOCX files</p>', unsafe_allow_html=True)
+st.markdown(f'<h1 class="main-header">{t["main_header"]}</h1>', unsafe_allow_html=True)
+st.markdown(f'<p class="sub-header">{t["sub_header"]}</p>', unsafe_allow_html=True)
 
 # Sidebar
 with st.sidebar:
+    # Language selector at the top
+    st.markdown("---")
+    language_options = {
+        'en': '🇺🇸 English',
+        'zh': '🇨🇳 中文'
+    }
+    selected_lang = st.selectbox(
+        t['language'],
+        options=['en', 'zh'],
+        format_func=lambda x: language_options[x],
+        index=['en', 'zh'].index(st.session_state.language),
+        key='lang_selector'
+    )
+    if selected_lang != st.session_state.language:
+        st.session_state.language = selected_lang
+        st.rerun()
+    
+    st.markdown("---")
     st.header("ℹ️ About")
-    st.markdown("""
+    
+    about_text = {
+        'en': """
     This application converts listening comprehension exam documents into professional audio files.
     
     **Features:**
@@ -96,66 +229,132 @@ with st.sidebar:
     - ⏱️ Perfect pause timing
     - 🔁 Automatic repetition detection
     - 📦 MP3 output
-    """)
+    """,
+        'zh': """
+    此应用程序将听力理解考试文档转换为专业音频文件。
     
-    st.header("📋 Instructions")
-    st.markdown("""
-    1. Upload your DOCX file
-    2. Click "Generate Audio"
-    3. Wait for processing
-    4. Download your MP3 file
+    **功能特性：**
+    - 🤖 AI 智能内容分析
+    - 🎵 多种自然语音
+    - ⏱️ 完美的停顿时机
+    - 🔁 自动检测重复
+    - 📦 MP3 输出
+    """
+    }
+    st.markdown(about_text[st.session_state.language])
     
-    **Note:** Processing takes 2-5 minutes depending on document length.
-    """)
+    st.header("📋 " + ("Instructions" if st.session_state.language == 'en' else "使用说明"))
     
-    st.header("⚙️ Configuration")
+    instructions_text = {
+        'en': """
+    1. Enter your API keys below
+    2. Upload your DOCX file
+    3. Click "Generate Audio"
+    4. Wait for processing (2-5 minutes)
+    5. Download your MP3 file
+    """,
+        'zh': """
+    1. 在下方输入您的 API 密钥
+    2. 上传您的 DOCX 文件
+    3. 点击"生成音频"
+    4. 等待处理（2-5 分钟）
+    5. 下载您的 MP3 文件
+    """
+    }
+    st.markdown(instructions_text[st.session_state.language])
     
-    # Check API keys
-    deepseek_key = os.getenv('DEEPSEEK_API_KEY')
-    qwen_key = os.getenv('QWEN3TTS_API_KEY_CN')
+    st.header("⚙️ " + t['api_keys_header'])
     
-    if deepseek_key:
-        st.success("✅ DeepSeek API Key loaded")
+    api_info = {
+        'en': "You need to provide your own API keys to use this service.",
+        'zh': "您需要提供自己的 API 密钥才能使用此服务。"
+    }
+    st.markdown(api_info[st.session_state.language])
+    
+    # DeepSeek API Key input
+    deepseek_link = "[" + t['get_key'] + "](https://platform.deepseek.com/api_keys)"
+    st.markdown(f"**{t['deepseek_label']}** ({deepseek_link})")
+    deepseek_key = st.text_input(
+        t['deepseek_label'],
+        type="password",
+        placeholder="sk-...",
+        help=("Enter your DeepSeek API key for AI document analysis" if st.session_state.language == 'en' 
+              else "输入您的 DeepSeek API 密钥用于 AI 文档分析"),
+        label_visibility="collapsed"
+    )
+    
+    # Qwen TTS API Key input
+    qwen_link = "[" + t['get_key'] + "](https://help.aliyun.com/zh/dashscope/developer-reference/activate-dashscope-and-create-an-api-key)"
+    st.markdown(f"**{t['qwen_label']}** ({qwen_link})")
+    qwen_key = st.text_input(
+        t['qwen_label'],
+        type="password",
+        placeholder="sk-...",
+        help=("Enter your Qwen TTS API key (Alibaba Cloud DashScope)" if st.session_state.language == 'en'
+              else "输入您的通义千问 TTS API 密钥（阿里云灵积）"),
+        label_visibility="collapsed"
+    )
+    
+    # Store keys in session state
+    st.session_state.deepseek_key = deepseek_key
+    st.session_state.qwen_key = qwen_key
+    
+    # Validation status
+    if deepseek_key and qwen_key:
+        st.success("✅ " + t['keys_provided'])
+    elif deepseek_key or qwen_key:
+        st.warning("⚠️ " + t['keys_missing'])
     else:
-        st.error("❌ DeepSeek API Key missing")
-    
-    if qwen_key:
-        st.success("✅ Qwen TTS API Key loaded")
-    else:
-        st.error("❌ Qwen TTS API Key missing")
-    
-    if not (deepseek_key and qwen_key):
-        st.warning("⚠️ Please add API keys to your .env file")
+        st.info("ℹ️ " + t['keys_prompt'])
 
 # Main content
-tab1, tab2, tab3 = st.tabs(["🎵 Generate Audio", "📖 Features", "❓ Help"])
+tab1, tab2, tab3 = st.tabs([t['generate_tab'], t['features_tab'], t['help_tab']])
 
 with tab1:
-    st.header("Upload Document")
+    st.header(t['upload_header'])
     
     uploaded_file = st.file_uploader(
-        "Choose a DOCX file",
+        t['upload_header'],
         type=['docx'],
-        help="Upload a listening comprehension exam document in DOCX format"
+        help=t['upload_help'],
+        label_visibility="collapsed"
     )
+    
+    # Custom prompt input
+    st.divider()
+    with st.expander(t.get('custom_prompt_header', '📝 Custom Instructions (Optional)'), expanded=False):
+        st.markdown(f"**{t.get('custom_prompt_label', 'Additional instructions for AI processing')}**")
+        st.caption(t.get('custom_prompt_help', 'Provide additional context or instructions'))
+        
+        custom_prompt = st.text_area(
+            t.get('custom_prompt_label', 'Additional instructions'),
+            placeholder=t.get('custom_prompt_placeholder', 'Enter custom instructions...'),
+            height=100,
+            help=t.get('custom_prompt_help', 'Custom instructions for AI'),
+            label_visibility="collapsed"
+        )
+        
+        # Store in session state
+        if custom_prompt:
+            st.session_state.custom_prompt = custom_prompt
     
     if uploaded_file is not None:
         # Show file info
         col1, col2, col3 = st.columns(3)
         with col1:
-            st.metric("Filename", uploaded_file.name)
+            st.metric(t['file_info'], uploaded_file.name)
         with col2:
-            st.metric("Size", f"{uploaded_file.size / 1024:.2f} KB")
+            st.metric(t['file_size'], f"{uploaded_file.size / 1024:.2f} KB")
         with col3:
-            st.metric("Type", "DOCX")
+            st.metric(("Type" if st.session_state.language == 'en' else "类型"), "DOCX")
         
         st.divider()
         
         # Generate button
-        if st.button("🎵 Generate Audio", type="primary", disabled=st.session_state.processing):
+        if st.button(t['generate_button'], type="primary", disabled=st.session_state.processing):
             # Check API keys
             if not (deepseek_key and qwen_key):
-                st.error("❌ API keys are missing. Please configure your .env file.")
+                st.error("❌ " + t['provide_keys_error'])
             else:
                 st.session_state.processing = True
                 st.session_state.output_file = None
@@ -177,20 +376,28 @@ with tab1:
                     status_text = st.empty()
                     
                     try:
-                        # Initialize pipeline
-                        status_text.text("🔧 Initializing pipeline...")
+                        # Initialize pipeline with user-provided API keys
+                        status_text.text("🔧 " + t['initializing'])
                         progress_bar.progress(10)
                         
                         config_path = os.path.join('demo', 'config.json')
-                        pipeline = TTSPipeline(config_path=config_path)
+                        pipeline = TTSPipeline(
+                            config_path=config_path,
+                            deepseek_api_key=deepseek_key,
+                            dashscope_api_key=qwen_key
+                        )
                         
                         # Process document
-                        status_text.text("📄 Extracting document content...")
+                        status_text.text("📄 " + t['extracting'])
                         progress_bar.progress(20)
                         
-                        with st.spinner("Processing document... This may take 2-5 minutes."):
-                            # Run pipeline
-                            final_output = pipeline.process_document(input_path, output_dir)
+                        with st.spinner(t['processing']):
+                            # Run pipeline with custom prompt if provided
+                            final_output = pipeline.process_document(
+                                input_path, 
+                                output_dir,
+                                custom_prompt=st.session_state.get('custom_prompt', None)
+                            )
                             
                             # Copy to permanent location
                             permanent_output = f"output_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp3"
@@ -204,11 +411,11 @@ with tab1:
                             st.session_state.output_file = permanent_path
                         
                         progress_bar.progress(100)
-                        status_text.text("✅ Audio generation complete!")
+                        status_text.text("✅ " + t['completed'])
                         
                     except Exception as e:
                         st.session_state.error = str(e)
-                        status_text.text("❌ Error occurred")
+                        status_text.text("❌ " + t['error_occurred'])
                     finally:
                         st.session_state.processing = False
                         st.rerun()
@@ -216,24 +423,26 @@ with tab1:
     # Show results
     if st.session_state.output_file and os.path.exists(st.session_state.output_file):
         st.divider()
-        st.success("🎉 Audio generated successfully!")
+        st.success("🎉 " + t['success_header'])
         
         # Get file info
         file_size = os.path.getsize(st.session_state.output_file) / (1024 * 1024)
         
         col1, col2 = st.columns(2)
         with col1:
-            st.metric("Output File", Path(st.session_state.output_file).name)
+            st.metric(("Output File" if st.session_state.language == 'en' else "输出文件"), 
+                     Path(st.session_state.output_file).name)
         with col2:
-            st.metric("File Size", f"{file_size:.2f} MB")
+            st.metric(t['file_size'], f"{file_size:.2f} MB")
         
         # Audio player
+        st.subheader(t['preview_audio'])
         st.audio(st.session_state.output_file, format='audio/mp3')
         
         # Download button
         with open(st.session_state.output_file, 'rb') as f:
             st.download_button(
-                label="⬇️ Download MP3",
+                label=t['download_button'],
                 data=f,
                 file_name=f"{Path(uploaded_file.name).stem}_listening_audio.mp3" if uploaded_file else "listening_audio.mp3",
                 mime="audio/mpeg",
@@ -242,8 +451,9 @@ with tab1:
     
     if st.session_state.error:
         st.divider()
-        st.error(f"❌ Error: {st.session_state.error}")
-        with st.expander("Show error details"):
+        st.error(f"❌ {t['error_occurred']}: {st.session_state.error}")
+        error_details_label = "Show error details" if st.session_state.language == 'en' else "显示错误详情"
+        with st.expander(error_details_label):
             st.code(st.session_state.error)
 
 with tab2:

@@ -30,18 +30,24 @@ class Prescanner:
         )
         
     def analyze_document(self, text_content: str, 
-                        structured_input: Optional[Dict] = None) -> Dict[str, Any]:
+                        structured_input: Optional[Dict] = None,
+                        custom_prompt: Optional[str] = None) -> Dict[str, Any]:
         """
         Analyze document and create TTS tasks
         
         Args:
             text_content: Raw text content from document
             structured_input: Optional structured data from extractor
+            custom_prompt: Optional custom instructions from user
             
         Returns:
             Dictionary with tasks and analysis summary
         """
         system_prompt = self._get_system_prompt()
+        
+        # Add custom prompt to system prompt if provided
+        if custom_prompt:
+            system_prompt += f"\n\nADDITIONAL USER INSTRUCTIONS:\n{custom_prompt}"
         
         # Prepare input message
         if structured_input:

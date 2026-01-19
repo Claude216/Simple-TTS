@@ -5,6 +5,7 @@ A Flask-based web application for generating listening comprehension exam audio 
 ## Features
 
 - 🎧 **Web Interface** - Easy-to-use drag-and-drop file upload
+- 🔑 **User API Keys** - Users provide their own API keys (no server-side keys needed)
 - 🤖 **AI-Powered** - Intelligent document analysis with DeepSeek
 - 🎵 **Natural Voices** - Multiple voice options (Ethan, Cherry, Serena)
 - ⏱️ **Perfect Timing** - Proper pause structure (5s/10s section boundaries)
@@ -16,9 +17,9 @@ A Flask-based web application for generating listening comprehension exam audio 
 ### Prerequisites
 
 - Python 3.10+
-- API Keys:
-  - `DEEPSEEK_API_KEY` - For AI document analysis
-  - `QWEN3TTS_API_KEY_CN` - For TTS generation
+- Users need their own API Keys:
+  - **DeepSeek API Key** - Get yours at [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys)
+  - **Qwen TTS API Key (DashScope)** - Get yours at [Alibaba Cloud DashScope](https://help.aliyun.com/zh/dashscope/developer-reference/activate-dashscope-and-create-an-api-key)
 
 ### Installation
 
@@ -30,15 +31,27 @@ cd Simple-TTS
 # Install dependencies
 pip install -r requirements.txt
 
-# Create .env file
-cp .env.example .env
-# Edit .env and add your API keys
-
 # Run the web app
-python webapp.py
+bash start_webapp.sh
+# Or: python web/webapp.py
 ```
 
 Visit `http://localhost:5000` in your browser.
+
+### Using the Web Interface
+
+1. Open http://localhost:5000
+2. **Enter API Keys:**
+   - Paste your DeepSeek API key (click the link to get one if needed)
+   - Paste your Qwen TTS API key (click the link to get one if needed)
+3. **Upload Document:**
+   - Click "Choose File" or drag-and-drop a DOCX file
+   - Click "Generate Audio"
+4. **Download:**
+   - Wait for processing (2-5 minutes)
+   - Download the generated MP3 file
+
+> **Note:** The web app does not store API keys on the server. You need to provide them each time you use the service.
 
 ## Docker Deployment
 

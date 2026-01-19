@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" id="htmlRoot">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Simple-TTS - Listening Exam Audio Generator</title>
+    <title id="pageTitle">Simple-TTS - Listening Exam Audio Generator</title>
     <style>
         * {
             margin: 0;
@@ -238,12 +238,67 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>🎧 Simple-TTS</h1>
-            <p>Generate professional listening exam audio from DOCX files</p>
+            <!-- Language Selector -->
+            <div style="text-align: right; margin-bottom: 20px;">
+                <select id="langSelect" style="padding: 8px 15px; border-radius: 6px; border: 2px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.2); color: white; font-size: 14px; cursor: pointer;">
+                    <option value="en">🇺🇸 English</option>
+                    <option value="zh">🇨🇳 中文</option>
+                </select>
+            </div>
+            
+            <h1 id="mainTitle">🎧 Simple-TTS</h1>
+            <p id="subTitle">Generate professional listening exam audio from DOCX files</p>
         </div>
 
         <div class="card">
-            <h2>Upload Document</h2>
+            <h2 id="uploadHeader">Upload Document</h2>
+            
+            <!-- API Keys Section -->
+            <div style="margin-bottom: 25px; padding: 20px; background: #f8f9ff; border-radius: 10px;">
+                <h3 id="apiKeysHeader" style="margin-bottom: 15px; color: #667eea;">🔑 API Keys Required</h3>
+                <p id="apiKeysDesc" style="color: #666; margin-bottom: 15px; font-size: 0.95em;">
+                    You need to provide your own API keys to use this service. Get your keys here:
+                </p>
+                
+                <div style="margin-bottom: 15px;">
+                    <label id="deepseekLabel" style="display: block; margin-bottom: 5px; font-weight: 600; color: #333;">
+                        DeepSeek API Key
+                        <a href="https://platform.deepseek.com/api_keys" target="_blank" 
+                           style="margin-left: 8px; color: #667eea; text-decoration: none; font-weight: normal;">
+                            <span id="getKeyLink1">[Get your key →]</span>
+                        </a>
+                    </label>
+                    <input type="password" id="deepseekKey" placeholder="Enter your DeepSeek API key"
+                           style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 6px; font-size: 0.95em;">
+                </div>
+                
+                <div style="margin-bottom: 10px;">
+                    <label id="qwenLabel" style="display: block; margin-bottom: 5px; font-weight: 600; color: #333;">
+                        Qwen TTS API Key (DashScope)
+                        <a href="https://help.aliyun.com/zh/dashscope/developer-reference/activate-dashscope-and-create-an-api-key" target="_blank"
+                           style="margin-left: 8px; color: #667eea; text-decoration: none; font-weight: normal;">
+                            <span id="getKeyLink2">[Get your key →]</span>
+                        </a>
+                    </label>
+                    <input type="password" id="qwenKey" placeholder="Enter your Qwen TTS API key"
+                           style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 6px; font-size: 0.95em;">
+                </div>
+                
+                <div id="keyValidation" style="margin-top: 10px; font-size: 0.9em;"></div>
+            </div>
+            
+            <!-- Custom Prompt Section -->
+            <div style="margin-bottom: 25px; padding: 20px; background: #f0f9ff; border-radius: 10px; border-left: 4px solid #3b82f6;">
+                <h3 id="customPromptHeader" style="margin-bottom: 10px; color: #3b82f6;">📝 Custom Instructions (Optional)</h3>
+                <p id="customPromptDesc" style="color: #666; margin-bottom: 10px; font-size: 0.9em;">
+                    Provide additional instructions to help the AI better understand your document and generate higher quality audio.
+                </p>
+                <textarea id="customPrompt" 
+                          placeholder="Example: 'Focus on clear pronunciation for non-native speakers' or 'Add extra emphasis on numbers and dates'"
+                          style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 6px; font-size: 0.95em; font-family: inherit; resize: vertical; min-height: 80px;"></textarea>
+            </div>
+            
+            <!-- File Upload Section -->
             <div class="upload-area" id="uploadArea">
                 <div class="upload-icon">📄</div>
                 <p><strong>Click to upload</strong> or drag and drop</p>
@@ -301,6 +356,29 @@
         const uploadBtn = document.getElementById('uploadBtn');
         const statusSection = document.getElementById('statusSection');
         const jobsList = document.getElementById('jobsList');
+        const deepseekKeyInput = document.getElementById('deepseekKey');
+        const qwenKeyInput = document.getElementById('qwenKey');
+        const keyValidation = document.getElementById('keyValidation');
+
+        // Validate API keys on input
+        function validateKeys() {
+            const deepseekKey = deepseekKeyInput.value.trim();
+            const qwenKey = qwenKeyInput.value.trim();
+            
+            if (deepseekKey && qwenKey) {
+                keyValidation.innerHTML = '<span style="color: #10b981;">✅ Both API keys provided</span>';
+                return true;
+            } else if (deepseekKey || qwenKey) {
+                keyValidation.innerHTML = '<span style="color: #f59e0b;">⚠️ Both API keys are required</span>';
+                return false;
+            } else {
+                keyValidation.innerHTML = '<span style="color: #888;">ℹ️ Please provide both API keys above</span>';
+                return false;
+            }
+        }
+
+        deepseekKeyInput.addEventListener('input', validateKeys);
+        qwenKeyInput.addEventListener('input', validateKeys);
 
         // Drag and drop handlers
         uploadArea.addEventListener('dragover', (e) => {
@@ -340,8 +418,25 @@
             const file = fileInput.files[0];
             if (!file) return;
 
+            // Validate API keys
+            const deepseekKey = deepseekKeyInput.value.trim();
+            const qwenKey = qwenKeyInput.value.trim();
+            
+            if (!deepseekKey || !qwenKey) {
+                alert('Please provide both API keys before uploading.');
+                return;
+            }
+
             const formData = new FormData();
             formData.append('file', file);
+            formData.append('deepseek_key', deepseekKey);
+            formData.append('qwen_key', qwenKey);
+            
+            // Add custom prompt if provided
+            const customPrompt = document.getElementById('customPrompt').value.trim();
+            if (customPrompt) {
+                formData.append('custom_prompt', customPrompt);
+            }
 
             uploadBtn.disabled = true;
             uploadBtn.innerHTML = 'Uploading... <span class="spinner"></span>';
@@ -470,6 +565,132 @@
 
         // Load jobs on page load
         loadRecentJobs();
+
+        // Language translations
+        const translations = {
+            en: {
+                pageTitle: 'Simple-TTS - Listening Exam Audio Generator',
+                mainTitle: '🎧 Simple-TTS',
+                subTitle: 'Generate professional listening exam audio from DOCX files',
+                uploadHeader: 'Upload Document',
+                apiKeysHeader: '🔑 API Keys Required',
+                apiKeysDesc: 'You need to provide your own API keys to use this service. Get your keys here:',
+                deepseekLabel: 'DeepSeek API Key',
+                qwenLabel: 'Qwen TTS API Key (DashScope)',
+                getKeyLink: '[Get your key →]',
+                deepseekPlaceholder: 'Enter your DeepSeek API key',
+                qwenPlaceholder: 'Enter your Qwen TTS API key',
+                uploadText: 'Click to upload or drag and drop',
+                fileType: 'DOCX files only (max 16MB)',
+                chooseFile: 'Choose File',
+                generateAudio: 'Generate Audio',
+                processingStatus: 'Processing Status',
+                featuresTitle: 'Features',
+                aiPowered: 'AI-Powered',
+                aiPoweredDesc: 'Intelligent content analysis',
+                naturalVoices: 'Natural Voices',
+                naturalVoicesDesc: 'Multiple voice options',
+                perfectTiming: 'Perfect Timing',
+                perfectTimingDesc: 'Proper pauses & structure',
+                repetitionSupport: 'Repetition Support',
+                repetitionSupportDesc: 'Auto-detects "twice" instructions',
+                keysProvided: '✅ Both API keys provided',
+                keysMissing: '⚠️ Both API keys are required',
+                keysPrompt: 'ℹ️ Please provide both API keys above',
+                customPromptHeader: '📝 Custom Instructions (Optional)',
+                customPromptDesc: 'Provide additional instructions to help the AI better understand your document and generate higher quality audio.',
+                customPromptPlaceholder: 'Example: "Focus on clear pronunciation for non-native speakers" or "Add extra emphasis on numbers and dates"'
+            },
+            zh: {
+                pageTitle: 'Simple-TTS - 听力考试音频生成器',
+                mainTitle: '🎧 Simple-TTS',
+                subTitle: '从 DOCX 文件生成专业的听力考试音频',
+                uploadHeader: '上传文档',
+                apiKeysHeader: '🔑 需要 API 密钥',
+                apiKeysDesc: '您需要提供自己的 API 密钥才能使用此服务。在此获取您的密钥：',
+                deepseekLabel: 'DeepSeek API 密钥',
+                qwenLabel: '通义千问 TTS API 密钥（灵积）',
+                getKeyLink: '[获取密钥 →]',
+                deepseekPlaceholder: '输入您的 DeepSeek API 密钥',
+                qwenPlaceholder: '输入您的通义千问 TTS API 密钥',
+                uploadText: '点击上传或拖放文件',
+                fileType: '仅支持 DOCX 文件（最大 16MB）',
+                chooseFile: '选择文件',
+                generateAudio: '生成音频',
+                processingStatus: '处理状态',
+                featuresTitle: '功能特性',
+                aiPowered: 'AI 智能',
+                aiPoweredDesc: '智能内容分析',
+                naturalVoices: '自然语音',
+                naturalVoicesDesc: '多种语音选项',
+                perfectTiming: '完美时机',
+                perfectTimingDesc: '适当的停顿和结构',
+                repetitionSupport: '重复支持',
+                repetitionSupportDesc: '自动检测"两遍"指令',
+                keysProvided: '✅ 已提供两个 API 密钥',
+                keysMissing: '⚠️ 需要提供两个 API 密钥',
+                keysPrompt: 'ℹ️ 请在上方提供两个 API 密钥',
+                customPromptHeader: '📝 自定义说明（可选）',
+                customPromptDesc: '提供额外的说明，帮助 AI 更好地理解您的文档并生成更高质量的音频。',
+                customPromptPlaceholder: '例如："注重清晰发音，适合非母语者" 或 "强调数字和日期的发音"'
+            }
+        };
+
+        // Language switcher
+        const langSelect = document.getElementById('langSelect');
+        let currentLang = localStorage.getItem('language') || 'en';
+        langSelect.value = currentLang;
+
+        function updateLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem('language', lang);
+            document.getElementById('htmlRoot').lang = lang;
+            
+            const t = translations[lang];
+            document.getElementById('pageTitle').textContent = t.pageTitle;
+            document.getElementById('mainTitle').textContent = t.mainTitle;
+            document.getElementById('subTitle').textContent = t.subTitle;
+            document.getElementById('uploadHeader').textContent = t.uploadHeader;
+            document.getElementById('apiKeysHeader').textContent = t.apiKeysHeader;
+            document.getElementById('apiKeysDesc').textContent = t.apiKeysDesc;
+            document.getElementById('deepseekLabel').childNodes[0].textContent = t.deepseekLabel + ' ';
+            document.getElementById('qwenLabel').childNodes[0].textContent = t.qwenLabel + ' ';
+            document.getElementById('getKeyLink1').textContent = t.getKeyLink;
+            document.getElementById('getKeyLink2').textContent = t.getKeyLink;
+            document.getElementById('deepseekKey').placeholder = t.deepseekPlaceholder;
+            document.getElementById('qwenKey').placeholder = t.qwenPlaceholder;
+            document.getElementById('customPromptHeader').textContent = t.customPromptHeader;
+            document.getElementById('customPromptDesc').textContent = t.customPromptDesc;
+            document.getElementById('customPrompt').placeholder = t.customPromptPlaceholder;
+            
+            validateKeys(); // Update validation message
+        }
+
+        langSelect.addEventListener('change', (e) => {
+            updateLanguage(e.target.value);
+        });
+
+        // Initialize language on page load
+        updateLanguage(currentLang);
+
+        // Update validateKeys function to use translations
+        const originalValidateKeys = validateKeys;
+        validateKeys = function() {
+            const deepseekKey = deepseekKeyInput.value.trim();
+            const qwenKey = qwenKeyInput.value.trim();
+            const t = translations[currentLang];
+            
+            if (deepseekKey && qwenKey) {
+                keyValidation.innerHTML = '<span style="color: #10b981;">' + t.keysProvided + '</span>';
+                return true;
+            } else if (deepseekKey || qwenKey) {
+                keyValidation.innerHTML = '<span style="color: #f59e0b;">' + t.keysMissing + '</span>';
+                return false;
+            } else {
+                keyValidation.innerHTML = '<span style="color: #888;">' + t.keysPrompt + '</span>';
+                return false;
+            }
+        };
     </script>
 </body>
 </html>

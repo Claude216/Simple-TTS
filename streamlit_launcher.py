@@ -33,9 +33,13 @@ def main():
         # Running as script
         application_path = Path(__file__).parent
 
+    # Add application path to sys.path so modules can be imported
+    if str(application_path) not in sys.path:
+        sys.path.insert(0, str(application_path))
+
     print("=" * 60)
     print("Simple-TTS - Listening Exam Audio Generator")
-    print("Version: 1.0.2")
+    print("Version: 1.0.3")
     print("=" * 60)
     print(f"Application path: {application_path}")
     

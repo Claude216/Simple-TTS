@@ -369,7 +369,8 @@ with tab1:
                 st.session_state.error = None
                 
                 # Create temporary directory for processing
-                with tempfile.TemporaryDirectory() as temp_dir:
+                temp_dir = tempfile.mkdtemp()
+                try:
                     # Save uploaded file
                     input_path = os.path.join(temp_dir, uploaded_file.name)
                     with open(input_path, 'wb') as f:
@@ -431,7 +432,16 @@ with tab1:
                         status_text.text("❌ " + t['error_occurred'])
                     finally:
                         st.session_state.processing = False
-                        st.rerun()
+                        
+                finally:
+                    # Cleanup temp directory - use try/except for Windows file locking issues
+                    try:
+                        import shutil
+                        shutil.rmtree(temp_dir, ignore_errors=True)
+                    except:
+                        pass  # Ignore cleanup errors on Windows
+                    
+                st.rerun()
     
     # Show results
     if st.session_state.output_file and os.path.exists(st.session_state.output_file):

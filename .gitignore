@@ -212,3 +212,10 @@ __marimo__/
 # Generated cache files
 analysis_cache.json
 test_audio_*.wav
+
+# Web app directories
+web_uploads/
+web_outputs/
+uploads/
+outputs/
+streamlit_outputs/

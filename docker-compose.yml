@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  webapp:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}
+      - QWEN3TTS_API_KEY_CN=${QWEN3TTS_API_KEY_CN}
+      - SECRET_KEY=${SECRET_KEY:-change-this-secret-key}
+    volumes:
+      - ./web_uploads:/app/web_uploads
+      - ./web_outputs:/app/web_outputs
+    restart: unless-stopped

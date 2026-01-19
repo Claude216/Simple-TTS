@@ -1,5 +1,15 @@
-streamlit
+# Core dependencies
 dashscope
 python-docx
+docx2python
 lameenc
 openai
+python-dotenv
+requests
+
+# Web app dependencies
+flask>=2.3.0
+gunicorn>=21.0.0
+
+# Streamlit app (for local testing)
+streamlit>=1.28.0

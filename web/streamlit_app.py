@@ -388,7 +388,12 @@ with tab1:
                         status_text.text("🔧 " + t['initializing'])
                         progress_bar.progress(10)
                         
-                        config_path = os.path.join('demo', 'config.json')
+                        # Get config path - use absolute path for frozen executable
+                        if getattr(sys, 'frozen', False):
+                            config_path = os.path.join(sys._MEIPASS, 'demo', 'config.json')
+                        else:
+                            config_path = os.path.join('demo', 'config.json')
+                            
                         pipeline = TTSPipeline(
                             config_path=config_path,
                             deepseek_api_key=deepseek_key,

@@ -29,6 +29,7 @@ web_hiddenimports = collect_submodules('web')
 # Define all data files to include (only non-Python files or configs)
 datas = [
     ('demo/config.json', 'demo'),  # Config file
+    ('web/streamlit_app.py', 'web'),  # Streamlit needs this as a file path
 ] + streamlit_datas + altair_datas + dashscope_datas + streamlit_metadata + altair_metadata + click_metadata + tornado_metadata
 
 # Define all hidden imports (packages not automatically detected)

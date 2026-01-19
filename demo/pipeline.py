@@ -16,10 +16,16 @@ try:
     from .tts_generator import RateLimitedTTS, TTSTask
     from .audio_processor import ChunkedAudioMerger, AudioProcessor
 except ImportError:
-    from extractor import DocumentExtractor
-    from prescanner import Prescanner
-    from tts_generator import RateLimitedTTS, TTSTask
-    from audio_processor import ChunkedAudioMerger, AudioProcessor
+    try:
+        from demo.extractor import DocumentExtractor
+        from demo.prescanner import Prescanner
+        from demo.tts_generator import RateLimitedTTS, TTSTask
+        from demo.audio_processor import ChunkedAudioMerger, AudioProcessor
+    except ImportError:
+        from extractor import DocumentExtractor
+        from prescanner import Prescanner
+        from tts_generator import RateLimitedTTS, TTSTask
+        from audio_processor import ChunkedAudioMerger, AudioProcessor
 
 logging.basicConfig(
     level=logging.INFO,

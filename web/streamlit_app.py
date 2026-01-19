@@ -13,8 +13,16 @@ from datetime import datetime
 from dotenv import load_dotenv
 
 # Add parent directory to path for demo imports
-parent_dir = os.path.dirname(os.path.dirname(__file__))
-sys.path.insert(0, parent_dir)
+if getattr(sys, 'frozen', False):
+    # Running as frozen executable - parent is already in sys.path from launcher
+    parent_dir = sys._MEIPASS
+else:
+    # Running as script - add parent directory
+    parent_dir = os.path.dirname(os.path.dirname(__file__))
+    
+if parent_dir not in sys.path:
+    sys.path.insert(0, parent_dir)
+
 from demo.pipeline import TTSPipeline
 
 # Load environment variables (for local testing only - not used in production)

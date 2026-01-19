@@ -39,7 +39,7 @@ def main():
 
     print("=" * 60)
     print("Simple-TTS - Listening Exam Audio Generator")
-    print("Version: 1.0.3")
+    print("Version: 1.0.4")
     print("=" * 60)
     print(f"Application path: {application_path}")
     

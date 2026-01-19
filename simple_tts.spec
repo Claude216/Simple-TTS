@@ -23,22 +23,36 @@ tornado_metadata = copy_metadata('tornado')
 # Collect all submodules
 streamlit_hiddenimports = collect_submodules('streamlit')
 openai_hiddenimports = collect_submodules('openai')
+demo_hiddenimports = collect_submodules('demo')
+web_hiddenimports = collect_submodules('web')
 
-# Define all data files to include
+# Define all data files to include (only non-Python files or configs)
 datas = [
-    ('web', 'web'),
-    ('demo', 'demo'),
+    ('demo/config.json', 'demo'),  # Config file
 ] + streamlit_datas + altair_datas + dashscope_datas + streamlit_metadata + altair_metadata + click_metadata + tornado_metadata
 
 # Define all hidden imports (packages not automatically detected)
 hiddenimports = [
+    # Demo package modules
+    'demo',
+    'demo.pipeline',
+    'demo.extractor',
+    'demo.prescanner',
+    'demo.tts_generator',
+    'demo.audio_processor',
+    # Web package modules
+    'web',
+    'web.streamlit_app',
+    # Streamlit
     'streamlit',
     'streamlit.web.cli',
     'streamlit.runtime.scriptrunner.magic_funcs',
+    # API clients
     'openai',
     'openai.types',
     'openai.types.chat',
     'dashscope',
+    # Other dependencies
     'http.client',
     'pydub',
     'pydub.utils',
@@ -59,10 +73,10 @@ hiddenimports = [
     'watchdog',
     'packaging',
     'typing_extensions',
-] + streamlit_hiddenimports + openai_hiddenimports
+] + streamlit_hiddenimports + openai_hiddenimports + demo_hiddenimports + web_hiddenimports
 
 a = Analysis(
-    ['streamlit_launcher.py'],
+    ['streamlit_launcher.py', 'web/streamlit_app.py'],  # Analyze both entry point and streamlit app
     pathex=[],
     binaries=[],
     datas=datas,

@@ -94,7 +94,8 @@ TRANSLATIONS = {
         'custom_prompt_header': '📝 Custom Instructions (Optional)',
         'custom_prompt_label': 'Additional instructions for AI processing',
         'custom_prompt_placeholder': 'Example: "Focus on clear pronunciation for non-native speakers" or "Add extra emphasis on numbers and dates"',
-        'custom_prompt_help': 'Provide additional context or instructions to help the AI better understand and process your document for higher quality audio output.'
+        'custom_prompt_help': 'Provide additional context or instructions to help the AI better understand and process your document for higher quality audio output.',
+        'output_location': 'Saved to'
     },
     'zh': {
         'page_title': 'Simple-TTS - 听力考试音频生成器',
@@ -128,8 +129,9 @@ TRANSLATIONS = {
         'error_occurred': '发生错误',
         'custom_prompt_header': '📝 自定义说明（可选）',
         'custom_prompt_label': 'AI 处理的额外说明',
-        'custom_prompt_placeholder': '例如："注重清晰发音，适合非母语者" 或 "强调数字和日期的发音"',
-        'custom_prompt_help': '提供额外的上下文或说明，帮助 AI 更好地理解和处理您的文档，以获得更高质量的音频输出。'
+        'custom_prompt_placeholder': '例如："注重非母语者的清晰发音" 或 "特别强调数字和日期"',
+        'custom_prompt_help': '提供额外的上下文或说明，帮助 AI 更好地理解和处理您的文档，以获得更高质量的音频输出。',
+        'output_location': '保存位置'
     }
 }
 
@@ -413,10 +415,28 @@ with tab1:
                                 custom_prompt=st.session_state.get('custom_prompt', None)
                             )
                             
-                            # Copy to permanent location
+                            # Copy to permanent location in user's Documents folder
+                            # Use a user-writable location to avoid permission issues
+                            if sys.platform == 'win32':
+                                # Windows: Use Documents folder
+                                import winreg
+                                try:
+                                    key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, 
+                                                        r'Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders')
+                                    documents_folder = winreg.QueryValueEx(key, 'Personal')[0]
+                                    winreg.CloseKey(key)
+                                except:
+                                    # Fallback to home directory
+                                    documents_folder = os.path.expanduser('~')
+                                output_base = os.path.join(documents_folder, 'SimpleTTS_Outputs')
+                            else:
+                                # macOS/Linux: Use home directory
+                                output_base = os.path.expanduser('~/SimpleTTS_Outputs')
+                            
+                            os.makedirs(output_base, exist_ok=True)
+                            
                             permanent_output = f"output_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp3"
-                            os.makedirs('streamlit_outputs', exist_ok=True)
-                            permanent_path = os.path.join('streamlit_outputs', permanent_output)
+                            permanent_path = os.path.join(output_base, permanent_output)
                             
                             with open(final_output, 'rb') as src:
                                 with open(permanent_path, 'wb') as dst:
@@ -447,6 +467,10 @@ with tab1:
     if st.session_state.output_file and os.path.exists(st.session_state.output_file):
         st.divider()
         st.success("🎉 " + t['success_header'])
+        
+        # Show output folder location
+        output_folder = os.path.dirname(st.session_state.output_file)
+        st.info(f"📁 {t.get('output_location', 'Output location')}: `{output_folder}`")
         
         # Get file info
         file_size = os.path.getsize(st.session_state.output_file) / (1024 * 1024)

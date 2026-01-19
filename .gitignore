@@ -218,4 +218,13 @@ web_uploads/
 web_outputs/
 uploads/
 outputs/
+
+# Demo outputs
+demo/output/
+demo/test/output/
+demo/test/test_*.wav
+demo/test/test_*.json
+
+# Streamlit outputs
+streamlit_outputs/
 streamlit_outputs/

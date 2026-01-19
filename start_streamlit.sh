@@ -35,4 +35,4 @@ echo "Press Ctrl+C to stop the server"
 echo ""
 
 # Start streamlit
-streamlit run streamlit_app.py
+streamlit run web/streamlit_app.py

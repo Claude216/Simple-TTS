@@ -25,8 +25,8 @@ RUN mkdir -p web_uploads web_outputs
 EXPOSE 5000
 
 # Set environment variables
-ENV FLASK_APP=webapp.py
+ENV FLASK_APP=web/webapp.py
 ENV PORT=5000
 
 # Run with gunicorn for production
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--threads", "4", "--timeout", "300", "webapp:app"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--threads", "4", "--timeout", "300", "web.webapp:app"]

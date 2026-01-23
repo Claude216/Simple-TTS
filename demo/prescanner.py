@@ -96,38 +96,93 @@ class Prescanner:
         Returns:
             List of section dictionaries with metadata
         """
-        system_prompt = """You are a document analyzer. Split the English listening exam document into logical sections.
+        system_prompt = """You are a document analyzer. Split the English listening exam document into logical, manageable sections for TTS processing.
 
-Identify major sections like:
-- Section A, Section B, Section C
-- Part I, Part II, Part III
-- Different question groups
+SPLITTING STRATEGY (in order of preference):
 
-For each section, provide:
-- section_id: "A", "B", "C" or "1", "2", "3"
-- section_title: "Section A", "Part One", etc.
-- start_marker: First few words to identify where section starts
-- end_marker: Last few words before next section
-- content_type: "conversations", "questions", "passages", or "mixed"
+1. **If explicit sections exist** (Section A/B/C, Part I/II/III):
+   - Split by these MAIN section markers ONLY
+   - DO NOT try to split within a section (e.g., if Section C has 2 passages, keep them together)
+   - Each major section becomes one chunk
+   - Example: Section A (all its content), Section B (all its content), Section C (all its content including all passages)
+
+2. **If no sections BUT has clear conversation boundaries** (e.g., Text 1, Text 2, Text 3...):
+   - **PRESERVE the original structure exactly as-is**
+   - Each "Text N" conversation becomes its own individual section
+   - DO NOT cluster or group conversations together
+   - Keep the natural boundaries of Text 1, Text 2, Text 3, etc.
+   - Example: Text 1 → Section 1, Text 2 → Section 2, Text 3 → Section 3, etc.
+
+3. **If no explicit boundaries at all** (one long continuous text without markers):
+   - ONLY THEN cluster by natural topic changes or content shifts
+   - Split by paragraph boundaries or dialogue pattern changes
+   - Aim for 800-1500 characters per section
+   - Example: Long passage with multiple topics → split where topics change
+
+4. **If mixed content** (conversations + questions + passages without clear separators):
+   - Try to identify natural content type boundaries
+   - Split between conversations and questions, or questions and passages
+
+5. **If very short document** (<1000 chars):
+   - Keep as single section
+
+CRITICAL: For documents with explicit Section A/B/C markers, DO NOT subdivide sections further. Keep Section C as one unit even if it contains multiple passages - the system will handle internal splitting automatically.
+
+SECTION METADATA to provide:
+- section_id: Sequential number "1", "2", "3" or letter "A", "B", "C"
+- section_title: Use original marker (e.g., "Section A", "Section B", "Text 1") NOT sub-descriptions
+- start_marker: First 15-25 words of the section to identify where it starts
+- content_type: "conversations" (dialogues with M:/W:), "questions" (Q: format), "passages" (long monologue), or "mixed"
+- original_marker: The exact section marker from the document (e.g., "Section A", "Text 1")
+- estimated_tokens: Rough estimate - "small" (<800 chars), "medium" (800-1500 chars), "large" (>1500 chars)
+
+CRITICAL RULES:
+- **Respect original document structure** - if conversations are labeled "Text 1", "Text 2", keep them separate
+- **Do NOT subdivide major sections** - Section A/B/C should remain as single units
+- Only cluster/group content when there are NO clear boundaries
+- Each section should be self-contained and processable independently
+- Don't split mid-conversation or mid-sentence
+- Include proper context clues in start_marker for accurate text extraction
 
 Output JSON format:
 {
+  "document_type": "sectioned" | "labeled_conversations" | "unlabeled_continuous" | "mixed",
+  "has_explicit_boundaries": true | false,
+  "splitting_strategy": "by_sections" | "by_individual_texts" | "by_content_clustering" | "single_section",
   "sections": [
     {
       "section_id": "A",
       "section_title": "Section A",
-      "start_marker": "Text 1",
+      "start_marker": "Section A Directions: In this section",
       "content_type": "conversations",
-      "estimated_length": "short/medium/long"
+      "original_marker": "Section A",
+      "estimated_tokens": "medium"
     }
   ]
-}"""
+}
 
-        user_message = f"""Analyze this document and split it into logical sections:
+EXAMPLE 1 - Has "Text N" labels (PRESERVE STRUCTURE):
+Document has "Text 1" through "Text 10" → Create 10 individual sections
+- Section 1: Text 1 (only this conversation)
+- Section 2: Text 2 (only this conversation)
+- ...
+- Section 10: Text 10 (only this conversation)
+DO NOT group them as "Text 1-3", "Text 4-6" - keep each separate!
 
+EXAMPLE 2 - No boundaries (CLUSTER BY CONTENT):
+One long continuous passage without any "Text N" markers → Split by topics
+- Section 1: Introduction and background (500 chars)
+- Section 2: Main discussion point one (800 chars)
+- Section 3: Main discussion point two (700 chars)"""
+
+        user_message = f"""Analyze this English listening exam document and create an optimal splitting strategy.
+
+IMPORTANT: If the document has clear markers like "Text 1", "Text 2", "Text 3", preserve them as individual sections. Only cluster content when there are NO explicit boundaries.
+
+DOCUMENT CONTENT:
 {text_content}
 
-Identify all major sections and provide metadata for each."""
+Analyze the structure and provide the splitting strategy."""
 
         try:
             response = self.client.chat.completions.create(
@@ -142,51 +197,93 @@ Identify all major sections and provide metadata for each."""
             )
             
             split_result = json.loads(response.choices[0].message.content)
+            logger.info(f"Splitting strategy: {split_result.get('splitting_strategy', 'unknown')}")
             
             # Extract sections from the document based on markers
             sections = []
-            lines = text_content.split('\n')
+            full_text = text_content
             
-            if 'sections' in split_result:
-                for section_meta in split_result['sections']:
-                    # Find section content by start marker
+            if 'sections' in split_result and len(split_result['sections']) > 0:
+                for i, section_meta in enumerate(split_result['sections']):
                     start_marker = section_meta.get('start_marker', '')
-                    section_content = []
-                    capturing = False
+                    original_marker = section_meta.get('original_marker', '')
                     
-                    for line in lines:
-                        # Simple matching - if line contains start marker, start capturing
-                        if not capturing and start_marker and start_marker.lower() in line.lower():
-                            capturing = True
+                    # Try multiple matching strategies
+                    start_pos = -1
+                    
+                    # Strategy 1: Try exact original marker first (e.g., "Text 1")
+                    if original_marker:
+                        # Look for pattern like "Text 1" followed by newlines and content
+                        import re
+                        pattern = re.escape(original_marker) + r'\s*\n'
+                        match = re.search(pattern, full_text, re.IGNORECASE)
+                        if match:
+                            start_pos = match.start()
+                    
+                    # Strategy 2: Try first 30 chars of start_marker
+                    if start_pos == -1:
+                        # Clean up the marker - remove extra spaces, normalize
+                        clean_marker = ' '.join(start_marker.split()[:5])  # First 5 words
+                        start_pos = full_text.lower().find(clean_marker.lower())
+                    
+                    # Strategy 3: Try just the key identifier (e.g., "Text 1" from "Text 1 W: What")
+                    if start_pos == -1 and original_marker:
+                        start_pos = full_text.lower().find(original_marker.lower())
+                    
+                    if start_pos == -1:
+                        logger.warning(f"Could not find section: {section_meta.get('section_title', 'Unknown')}")
+                        continue
+                    
+                    # Find end position (start of next section or end of document)
+                    if i + 1 < len(split_result['sections']):
+                        next_meta = split_result['sections'][i + 1]
+                        next_marker = next_meta.get('original_marker', '') or next_meta.get('start_marker', '')
                         
-                        if capturing:
-                            section_content.append(line)
-                            
-                            # Stop at next section marker (Section X, Part X, etc.)
-                            if len(section_content) > 5 and any(
-                                marker in line for marker in ['Section ', 'Part ', 'Text ']
-                            ) and line != section_content[0]:
-                                # Check if this is a new section
-                                current_section_id = section_meta.get('section_id', '')
-                                if current_section_id not in line:
-                                    section_content.pop()  # Remove the new section line
-                                    break
+                        # Try to find next marker
+                        import re
+                        if next_meta.get('original_marker'):
+                            pattern = re.escape(next_meta['original_marker']) + r'\s*\n'
+                            match = re.search(pattern, full_text[start_pos + 10:], re.IGNORECASE)
+                            if match:
+                                end_pos = start_pos + 10 + match.start()
+                            else:
+                                clean_next = ' '.join(next_marker.split()[:5])
+                                end_pos = full_text.lower().find(clean_next.lower(), start_pos + 50)
+                        else:
+                            clean_next = ' '.join(next_marker.split()[:5])
+                            end_pos = full_text.lower().find(clean_next.lower(), start_pos + 50)
+                        
+                        if end_pos == -1:
+                            end_pos = len(full_text)
+                    else:
+                        end_pos = len(full_text)
+                    
+                    # Extract section content
+                    section_content = full_text[start_pos:end_pos].strip()
                     
                     if section_content:
                         sections.append({
                             'metadata': section_meta,
-                            'content': '\n'.join(section_content)
+                            'content': section_content
                         })
+                        logger.info(f"  Section {section_meta.get('section_id')}: {section_meta.get('section_title')} ({len(section_content)} chars)")
             
-            # Fallback: If no sections found or splitting failed, treat as one section
+            # Fallback: If no sections found or splitting failed, use intelligent chunking
             if not sections:
-                logger.warning("Section splitting unclear, processing as single section")
-                sections = [{
-                    'metadata': {'section_id': '1', 'content_type': 'mixed'},
-                    'content': text_content
-                }]
+                logger.warning("Section splitting unclear, using intelligent chunking")
+                sections = self._fallback_chunk_by_size(text_content)
             
-            return sections
+            # Validate section sizes and further split if too large
+            final_sections = []
+            for section in sections:
+                if len(section['content']) > 2500:  # Too large, split further
+                    logger.warning(f"Section '{section['metadata'].get('section_title', 'Unknown')}' is too large ({len(section['content'])} chars), splitting further")
+                    sub_sections = self._split_large_section(section)
+                    final_sections.extend(sub_sections)
+                else:
+                    final_sections.append(section)
+            
+            return final_sections
             
         except Exception as e:
             logger.warning(f"Section splitting failed: {e}, treating as single section")
@@ -194,6 +291,172 @@ Identify all major sections and provide metadata for each."""
                 'metadata': {'section_id': '1', 'content_type': 'mixed'},
                 'content': text_content
             }]
+    
+    def _fallback_chunk_by_size(self, text_content: str, max_size: int = 2000) -> List[Dict[str, str]]:
+        """
+        Fallback: Split text into chunks by size when structure detection fails
+        
+        Args:
+            text_content: Text to split
+            max_size: Maximum characters per chunk
+            
+        Returns:
+            List of section dictionaries
+        """
+        sections = []
+        lines = text_content.split('\n')
+        current_chunk = []
+        current_size = 0
+        chunk_id = 1
+        
+        for line in lines:
+            line_size = len(line) + 1  # +1 for newline
+            
+            # Check if adding this line would exceed max_size
+            if current_size + line_size > max_size and current_chunk:
+                # Save current chunk
+                sections.append({
+                    'metadata': {
+                        'section_id': str(chunk_id),
+                        'section_title': f'Chunk {chunk_id}',
+                        'content_type': 'mixed'
+                    },
+                    'content': '\n'.join(current_chunk)
+                })
+                current_chunk = [line]
+                current_size = line_size
+                chunk_id += 1
+            else:
+                current_chunk.append(line)
+                current_size += line_size
+        
+        # Add last chunk
+        if current_chunk:
+            sections.append({
+                'metadata': {
+                    'section_id': str(chunk_id),
+                    'section_title': f'Chunk {chunk_id}',
+                    'content_type': 'mixed'
+                },
+                'content': '\n'.join(current_chunk)
+            })
+        
+        return sections
+    
+    def _split_large_section(self, section: Dict[str, str]) -> List[Dict[str, str]]:
+        """
+        Split a large section into smaller sub-sections
+        
+        Args:
+            section: Section to split
+            
+        Returns:
+            List of sub-sections
+        """
+        content = section['content']
+        metadata = section['metadata']
+        
+        import re
+        
+        # Strategy 1: Try to split by conversation markers (Text N)
+        text_markers = list(re.finditer(r'Text\s+\d+', content, re.IGNORECASE))
+        
+        if len(text_markers) > 1:
+            # Split by text markers
+            sub_sections = []
+            for i, match in enumerate(text_markers):
+                start = match.start()
+                end = text_markers[i + 1].start() if i + 1 < len(text_markers) else len(content)
+                
+                sub_content = content[start:end].strip()
+                if sub_content:
+                    sub_sections.append({
+                        'metadata': {
+                            'section_id': f"{metadata.get('section_id', '1')}.{i+1}",
+                            'section_title': f"{metadata.get('section_title', 'Section')} - Part {i+1}",
+                            'content_type': metadata.get('content_type', 'mixed')
+                        },
+                        'content': sub_content
+                    })
+            return sub_sections
+        
+        # Strategy 2: Try to split by passage boundaries (multiple question groups)
+        # Look for patterns like multiple question blocks separated by passages
+        question_groups = list(re.finditer(r'\d+\)\s+[A-Z]', content))  # "11) What", "16) Why", etc.
+        
+        if len(question_groups) > 4:  # Multiple distinct question groups
+            # Find large gaps between question numbers (indicates new passage)
+            passages = []
+            current_passage_start = 0
+            
+            for i in range(len(question_groups) - 1):
+                # Extract question numbers
+                current_q = int(re.search(r'(\d+)\)', content[question_groups[i].start():]).group(1))
+                next_q = int(re.search(r'(\d+)\)', content[question_groups[i+1].start():]).group(1))
+                
+                # Calculate distance between questions
+                distance = question_groups[i+1].start() - question_groups[i].end()
+                
+                # New passage indicators:
+                # 1. Question number is NOT sequential (e.g., Q15 → Q16 with Q16 being start of new set)
+                # 2. Large distance between questions (>800 chars suggests new passage content)
+                is_non_sequential = (next_q - current_q) != 1
+                is_large_gap = distance > 800
+                
+                # Additional check: look for passage content markers
+                search_area = content[question_groups[i].end():question_groups[i+1].start()]
+                has_passage_content = len(search_area.strip()) > 300  # Significant content between questions
+                
+                if (is_non_sequential and has_passage_content) or is_large_gap:
+                    # Find the start of the new passage (after current questions)
+                    # Look for the beginning of substantial paragraph content
+                    passage_end = question_groups[i+1].start()
+                    
+                    # Look back for a good split point (double newlines or clear paragraph start)
+                    search_area = content[question_groups[i].end():passage_end]
+                    
+                    # Try to find where the new passage text actually starts
+                    # Look for patterns like "What do you know about", capitalized sentences, etc.
+                    paragraph_markers = [
+                        search_area.find('\n\n'),
+                        search_area.find('What '),
+                        search_area.find('The '),
+                        search_area.find('In ')
+                    ]
+                    paragraph_markers = [m for m in paragraph_markers if m > 50]  # Ignore very early matches
+                    
+                    if paragraph_markers:
+                        split_point = min(paragraph_markers)
+                        passage_end = question_groups[i].end() + split_point
+                    
+                    passages.append((current_passage_start, passage_end))
+                    current_passage_start = passage_end
+            
+            # Add the last passage
+            passages.append((current_passage_start, len(content)))
+            
+            if len(passages) > 1:
+                sub_sections = []
+                for i, (start, end) in enumerate(passages):
+                    sub_content = content[start:end].strip()
+                    if sub_content and len(sub_content) > 200:  # Minimum size for a meaningful passage
+                        sub_sections.append({
+                            'metadata': {
+                                'section_id': f"{metadata.get('section_id', '1')}.{i+1}",
+                                'section_title': f"{metadata.get('section_title', 'Section')} - Passage {i+1}",
+                                'content_type': 'passages'
+                            },
+                            'content': sub_content
+                        })
+                        logger.info(f"  Passage {i+1}: {len(sub_content)} chars")
+                
+                if len(sub_sections) > 1:
+                    logger.info(f"Split into {len(sub_sections)} passages based on question groups")
+                    return sub_sections
+        
+        # Strategy 3: Fallback to simple size-based chunking
+        logger.info("Using size-based chunking as fallback")
+        return self._fallback_chunk_by_size(content, max_size=1500)
     
     def _analyze_section(self, section: Dict[str, str],
                         structured_input: Optional[Dict] = None,
@@ -371,7 +634,7 @@ SEGMENT TYPES (Use these exact types):
 - end_of_section: Empty task for 10s pause at end of section (before next section title)
 
 DETECTION RULES:
-1. Detect sections (Section A/B/C, Part I/II) → create section_title + section_description tasks
+1. Detect sections (Section A/B/C, Part I/II) → create section_title + section_description tasks (However, try to follow the original text content, for example, if there are "text 1", "text 2", when in the audio, we still want to hear "text one" rather than (section 1 or section A))
 2. Identify conversation starts by speaker alternation (M: then W:) → create conversation_header
 3. After last conversation/content in section → insert end_of_section (10s pause) before next section
 4. Between different conversations (not repetitions) → insert conversation_separator (5s pause)

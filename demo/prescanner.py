@@ -33,7 +33,10 @@ class Prescanner:
                         structured_input: Optional[Dict] = None,
                         custom_prompt: Optional[str] = None) -> Dict[str, Any]:
         """
-        Analyze document and create TTS tasks
+        Analyze document and create TTS tasks using two-phase approach
+        
+        Phase 1: Split document into sections
+        Phase 2: Process each section individually to avoid token limits
         
         Args:
             text_content: Raw text content from document
@@ -43,36 +46,192 @@ class Prescanner:
         Returns:
             Dictionary with tasks and analysis summary
         """
+        logger.info("Starting two-phase document analysis...")
+        
+        # Phase 1: Split into sections
+        sections = self._split_into_sections(text_content)
+        logger.info(f"Phase 1 complete: Split into {len(sections)} sections")
+        
+        # Phase 2: Process each section
+        all_tasks = []
+        for i, section in enumerate(sections, 1):
+            logger.info(f"Phase 2: Processing section {i}/{len(sections)}...")
+            section_result = self._analyze_section(
+                section, 
+                structured_input=structured_input,
+                custom_prompt=custom_prompt
+            )
+            
+            if 'tasks' in section_result:
+                all_tasks.extend(section_result['tasks'])
+        
+        # Post-process all tasks
+        for task in all_tasks:
+            if 'content' in task:
+                task['content'] = self._convert_numbers_to_words(task['content'])
+                task['content'] = self._remove_speaker_markers(task['content'])
+        
+        # Generate summary
+        analysis_summary = {
+            'total_tasks': len(all_tasks),
+            'sections_processed': len(sections),
+            'dialogue_count': sum(1 for t in all_tasks if t.get('segment_type') == 'dialogue'),
+            'question_count': sum(1 for t in all_tasks if t.get('segment_type') == 'question'),
+        }
+        
+        logger.info(f"Analysis complete! Generated {len(all_tasks)} tasks from {len(sections)} sections")
+        
+        return {
+            'tasks': all_tasks,
+            'analysis_summary': analysis_summary
+        }
+    
+    def _split_into_sections(self, text_content: str) -> List[Dict[str, str]]:
+        """
+        Phase 1: Split document into manageable sections
+        
+        Args:
+            text_content: Full document text
+            
+        Returns:
+            List of section dictionaries with metadata
+        """
+        system_prompt = """You are a document analyzer. Split the English listening exam document into logical sections.
+
+Identify major sections like:
+- Section A, Section B, Section C
+- Part I, Part II, Part III
+- Different question groups
+
+For each section, provide:
+- section_id: "A", "B", "C" or "1", "2", "3"
+- section_title: "Section A", "Part One", etc.
+- start_marker: First few words to identify where section starts
+- end_marker: Last few words before next section
+- content_type: "conversations", "questions", "passages", or "mixed"
+
+Output JSON format:
+{
+  "sections": [
+    {
+      "section_id": "A",
+      "section_title": "Section A",
+      "start_marker": "Text 1",
+      "content_type": "conversations",
+      "estimated_length": "short/medium/long"
+    }
+  ]
+}"""
+
+        user_message = f"""Analyze this document and split it into logical sections:
+
+{text_content}
+
+Identify all major sections and provide metadata for each."""
+
+        try:
+            response = self.client.chat.completions.create(
+                model="deepseek-chat",
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_message}
+                ],
+                response_format={"type": "json_object"},
+                temperature=0.1,
+                max_tokens=2048  # Lightweight splitting doesn't need much
+            )
+            
+            split_result = json.loads(response.choices[0].message.content)
+            
+            # Extract sections from the document based on markers
+            sections = []
+            lines = text_content.split('\n')
+            
+            if 'sections' in split_result:
+                for section_meta in split_result['sections']:
+                    # Find section content by start marker
+                    start_marker = section_meta.get('start_marker', '')
+                    section_content = []
+                    capturing = False
+                    
+                    for line in lines:
+                        # Simple matching - if line contains start marker, start capturing
+                        if not capturing and start_marker and start_marker.lower() in line.lower():
+                            capturing = True
+                        
+                        if capturing:
+                            section_content.append(line)
+                            
+                            # Stop at next section marker (Section X, Part X, etc.)
+                            if len(section_content) > 5 and any(
+                                marker in line for marker in ['Section ', 'Part ', 'Text ']
+                            ) and line != section_content[0]:
+                                # Check if this is a new section
+                                current_section_id = section_meta.get('section_id', '')
+                                if current_section_id not in line:
+                                    section_content.pop()  # Remove the new section line
+                                    break
+                    
+                    if section_content:
+                        sections.append({
+                            'metadata': section_meta,
+                            'content': '\n'.join(section_content)
+                        })
+            
+            # Fallback: If no sections found or splitting failed, treat as one section
+            if not sections:
+                logger.warning("Section splitting unclear, processing as single section")
+                sections = [{
+                    'metadata': {'section_id': '1', 'content_type': 'mixed'},
+                    'content': text_content
+                }]
+            
+            return sections
+            
+        except Exception as e:
+            logger.warning(f"Section splitting failed: {e}, treating as single section")
+            return [{
+                'metadata': {'section_id': '1', 'content_type': 'mixed'},
+                'content': text_content
+            }]
+    
+    def _analyze_section(self, section: Dict[str, str],
+                        structured_input: Optional[Dict] = None,
+                        custom_prompt: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Phase 2: Analyze a single section in detail
+        
+        Args:
+            section: Section dictionary with metadata and content
+            structured_input: Optional structured data from extractor
+            custom_prompt: Optional custom instructions from user
+            
+        Returns:
+            Dictionary with tasks for this section
+        """
         system_prompt = self._get_system_prompt()
         
         # Add custom prompt to system prompt if provided
         if custom_prompt:
             system_prompt += f"\n\nADDITIONAL USER INSTRUCTIONS:\n{custom_prompt}"
         
+        section_content = section['content']
+        section_metadata = section.get('metadata', {})
+        
         # Prepare input message
-        if structured_input:
-            user_message = f"""Parse this English listening exam document with structured context.
+        user_message = f"""Parse this section of an English listening exam:
+
+SECTION INFO: {json.dumps(section_metadata)}
 
 IMPORTANT: Output MUST be pure English text. Convert all numbers to English words (1 → "one", 2 → "two", etc.)
 
-RAW TEXT:
-{text_content}
-
-STRUCTURED CONTEXT:
-{json.dumps(structured_input, indent=2)}
+SECTION CONTENT:
+{section_content}
 
 Parse into audio tasks with proper voice assignments and numbering. Remember: Use English words for all numbers."""
-        else:
-            user_message = f"""Parse this English listening exam document:
-
-IMPORTANT: Output MUST be pure English text. Convert all numbers to English words (1 → "one", 2 → "two", etc.)
-
-{text_content}
-
-Remember: Use English words for all numbers in the "content" field."""
             
         try:
-            logger.info("Analyzing document with DeepSeek AI...")
+            logger.info(f"Analyzing section (content length: {len(section_content)} chars)...")
             
             response = self.client.chat.completions.create(
                 model="deepseek-chat",
@@ -85,7 +244,69 @@ Remember: Use English words for all numbers in the "content" field."""
                 max_tokens=8192
             )
             
-            result = json.loads(response.choices[0].message.content)
+            response_content = response.choices[0].message.content
+            logger.info(f"Received response: {len(response_content)} characters")
+            
+            # Check if response was truncated
+            if response.choices[0].finish_reason == "length":
+                logger.warning("Section response was truncated! Consider further splitting.")
+                # Try to salvage the response by fixing truncated JSON
+                response_content = self._fix_truncated_json(response_content)
+            
+            # Validate JSON before parsing
+            try:
+                result = json.loads(response_content)
+            except json.JSONDecodeError as json_err:
+                logger.error(f"JSON parsing error at position {json_err.pos}")
+                logger.error(f"Response length: {len(response_content)} chars")
+                logger.error(f"Last 200 chars: {response_content[-200:]}")
+                
+                # Try to fix common JSON issues
+                fixed_content = self._fix_truncated_json(response_content)
+                result = json.loads(fixed_content)
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"Section analysis error: {e}")
+            # Return empty result instead of failing completely
+            return {'tasks': [], 'analysis_summary': {'error': str(e)}}
+            
+        try:
+            logger.info("Analyzing document with DeepSeek AI...")
+            
+            response = self.client.chat.completions.create(
+                model="deepseek-chat",
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_message}
+                ],
+                response_format={"type": "json_object"},
+                temperature=0.1,
+                max_tokens=8192  # DeepSeek API maximum
+            )
+            
+            response_content = response.choices[0].message.content
+            logger.info(f"Received response: {len(response_content)} characters")
+            
+            # Check if response was truncated
+            if response.choices[0].finish_reason == "length":
+                logger.warning("Response was truncated due to max_tokens limit!")
+                # Try to salvage the response by fixing truncated JSON
+                response_content = self._fix_truncated_json(response_content)
+            
+            # Validate JSON before parsing
+            try:
+                result = json.loads(response_content)
+            except json.JSONDecodeError as json_err:
+                logger.error(f"JSON parsing error at position {json_err.pos}")
+                logger.error(f"Response length: {len(response_content)} chars")
+                logger.error(f"Last 200 chars: {response_content[-200:]}")
+                
+                # Try to fix common JSON issues
+                fixed_content = self._fix_truncated_json(response_content)
+                result = json.loads(fixed_content)
+            
             logger.info("Analysis complete!")
             
             # Post-process tasks to ensure English numbers
@@ -439,6 +660,61 @@ Example showing proper pause structure with sections, directions, and conversati
         text = text.strip()
         
         return text
+    
+    def _fix_truncated_json(self, json_str: str) -> str:
+        """
+        Attempt to fix truncated JSON by closing open structures
+        
+        Args:
+            json_str: Potentially truncated JSON string
+            
+        Returns:
+            Fixed JSON string
+        """
+        import re
+        
+        logger.info("Attempting to fix truncated JSON...")
+        
+        # Remove any incomplete last line
+        json_str = json_str.rstrip()
+        
+        # Find the last complete object in the tasks array
+        # Look for the last complete task object before truncation
+        last_complete_brace = json_str.rfind('},')
+        if last_complete_brace == -1:
+            last_complete_brace = json_str.rfind('}')
+        
+        if last_complete_brace > 0:
+            # Check if we're inside the tasks array
+            tasks_start = json_str.find('"tasks": [')
+            if tasks_start != -1 and last_complete_brace > tasks_start:
+                # Truncate to last complete object
+                json_str = json_str[:last_complete_brace + 1]
+                
+                # Now properly close the structures
+                # Count braces and brackets from the start
+                open_braces = json_str.count('{')
+                close_braces = json_str.count('}')
+                open_brackets = json_str.count('[')
+                close_brackets = json_str.count(']')
+                
+                # Close the tasks array
+                if open_brackets > close_brackets:
+                    json_str += ']'
+                    close_brackets += 1
+                
+                # Add a placeholder analysis_summary if needed
+                if '"analysis_summary"' not in json_str:
+                    json_str += ',\n  "analysis_summary": {"total_tasks": 0, "note": "Response truncated"}'
+                
+                # Close the root object
+                while open_braces > close_braces:
+                    json_str += '}'
+                    close_braces += 1
+        
+        logger.info(f"Fixed JSON: {len(json_str)} characters")
+        
+        return json_str
         
     def validate_tasks(self, tasks: List[Dict], threshold: float = 0.7) -> Dict[str, Any]:
         """

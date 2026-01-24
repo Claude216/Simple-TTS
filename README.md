@@ -1,4 +1,5 @@
 # Simple-TTS - Listening Comprehension Audio Generator
+###### This is a simple tool made for my father. The best English teacher I've known in China.
 
 A sophisticated, AI-powered pipeline for generating professional listening comprehension exam audio from DOCX files. Features intelligent document analysis, natural voice synthesis, and precise pause timing. **Now available as a Windows desktop application!**
 

@@ -460,6 +460,7 @@ MIT License - see LICENSE file for details
 
 For issues, questions, or feature requests:
 - Open an issue on GitHub
+- Email: llxclaude126@gmail.com
 - Check documentation in `docs/` folder
 - Review `docs/PROJECT_STATUS.md` for current capabilities
 

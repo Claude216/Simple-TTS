@@ -1,33 +1,64 @@
 # Simple-TTS - Listening Comprehension Audio Generator
 
-A sophisticated, AI-powered pipeline for generating professional listening comprehension exam audio from DOCX files. Features intelligent document analysis, natural voice synthesis, and precise pause timing.
+A sophisticated, AI-powered pipeline for generating professional listening comprehension exam audio from DOCX files. Features intelligent document analysis, natural voice synthesis, and precise pause timing. **Now available as a Windows desktop application!**
 
 ![Status](https://img.shields.io/badge/status-production%20ready-brightgreen)
 ![Python](https://img.shields.io/badge/python-3.10+-blue)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 ![License](https://img.shields.io/badge/license-MIT-green)
+
+## 🎯 Choose Your Version
+
+### 🖥️ Windows Desktop App (Recommended for Windows Users)
+- **One-click installation** - No Python setup required
+- **Standalone executable** - All dependencies bundled
+- **User-friendly interface** - Built with Streamlit
+- **Auto browser launch** - Opens automatically on startup
+- **Download**: [Latest Release](https://github.com/Claude216/Simple-TTS/releases/latest)
+
+### 🐍 Python Version (All Platforms)
+- **Cross-platform** - Works on Windows, macOS, Linux
+- **CLI & Web interfaces** - Command-line and web apps
+- **Customizable** - Full access to source code
+- **Installation**: See [Quick Start](#-quick-start) below
 
 ## ✨ Features
 
 - 🤖 **AI-Powered Analysis** - DeepSeek AI intelligently parses exam documents
+  - **Two-phase processing** - Handles documents of any length without token limits
+  - **Structure preservation** - Respects original sections and conversation boundaries
+  - **Smart splitting** - Auto-detects passages and question groups
 - 🎵 **Natural Voices** - Multiple high-quality voices (Ethan, Cherry, Serena)
-- ⏱️ **Perfect Timing** - Structured pause system (5s/10s section boundaries)
+- ⏱️ **Perfect Timing** - Structured pause system (0.8s to 10s)
 - 🔁 **Smart Repetition** - Auto-detects "twice" instructions and duplicates content
 - 📝 **English-Only Output** - Converts numbers to words ("1" → "one")
 - 🎧 **MP3 Output** - Pure Python audio processing (no ffmpeg required)
-- 🔑 **User API Keys** - Web apps require users to provide their own API keys (no server-side keys)
-- 🌐 **Web Interface** - Both Flask and Streamlit apps available
+- 🔑 **User API Keys** - Provide your own API keys (no server-side costs)
+- 🌐 **Multiple Interfaces** - Desktop app, CLI, Flask, and Streamlit
 - 🐳 **Docker Ready** - Easy deployment to any cloud platform
 
 ## 🚀 Quick Start
 
-### Prerequisites
+### Windows Desktop App
+
+1. **Download** the latest release: [SimpleTTS.exe](https://github.com/Claude216/Simple-TTS/releases/latest)
+2. **Run** SimpleTTS.exe (Windows Defender may show a warning - click "More info" → "Run anyway")
+3. **Enter API keys** in the sidebar (get them below)
+4. **Upload** your DOCX file and click "Generate Audio"
+5. **Download** the generated MP3 from your Documents folder
+
+**Output Location**: `Documents/SimpleTTS_Outputs/`
+
+### Python Installation (All Platforms)
+
+#### Prerequisites
 
 - Python 3.10+
 - API Keys (Get your own):
   - **DeepSeek API Key** - Get at [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys)
   - **Qwen TTS API Key** - Get at [Alibaba Cloud DashScope](https://help.aliyun.com/zh/dashscope/developer-reference/activate-dashscope-and-create-an-api-key)
 
-### Installation
+#### Installation Steps
 
 ```bash
 # Clone repository
@@ -42,7 +73,7 @@ cp .env.example .env
 # Edit .env and add your API keys (only needed for CLI)
 ```
 
-> **Note:** Web applications (Flask/Streamlit) require users to provide their own API keys through the web interface. The `.env` file is only needed for command-line usage.
+> **Note:** Web applications require users to provide API keys through the interface. The `.env` file is only needed for command-line usage.
 
 ### Usage Options
 
@@ -104,7 +135,7 @@ Simple-TTS/
 ├── demo/                      # Core TTS Pipeline
 │   ├── pipeline.py           # Main orchestrator
 │   ├── extractor.py          # DOCX extraction
-│   ├── prescanner.py         # AI document analysis
+│   ├── prescanner.py         # AI document analysis (two-phase)
 │   ├── tts_generator.py      # TTS generation
 │   ├── audio_processor.py    # Audio merging & MP3
 │   ├── config.json           # Configuration
@@ -112,8 +143,13 @@ Simple-TTS/
 │
 ├── web/                       # Web Applications
 │   ├── webapp.py             # Flask app (production)
-│   ├── streamlit_app.py      # Streamlit app (local)
+│   ├── streamlit_app.py      # Streamlit app (local & desktop)
 │   └── templates/            # HTML templates
+│
+├── streamlit_launcher.py      # Desktop app launcher
+├── simple_tts.spec            # PyInstaller build config
+├── .github/workflows/         # CI/CD automation
+│   └── build-windows.yml     # Windows desktop build
 │
 ├── docs/                      # Documentation
 │   ├── PROJECT_STATUS.md     # Current status & features
@@ -123,8 +159,9 @@ Simple-TTS/
 │   └── README_STREAMLIT.md   # Streamlit usage guide
 │
 ├── example_inputs/            # Sample DOCX files
-├── old/                       # Archived old versions
-├── .env.example              # Environment template
+│   ├── listening_problem.docx # Example with sections
+│   └── Text 2.docx           # Example with numbered texts
+│
 ├── requirements.txt          # Python dependencies
 ├── Dockerfile                # Container definition
 ├── docker-compose.yml        # Docker Compose config
@@ -133,29 +170,68 @@ Simple-TTS/
 
 ## 🎯 How It Works
 
+### Two-Phase Processing Pipeline
+
 ```
-DOCX File → Extractor → AI Prescanner → TTS Generator → Audio Processor → MP3 Output
-              │              │               │                │
-           Text only    Structured      Multiple         Merge with
-                        tasks with      voices &         pauses &
-                        timing info     pauses           encode MP3
+Phase 1: Document Splitting
+DOCX → Extractor → AI Analyzer → Section Boundaries
+                       │
+                  Identifies:
+                  - Explicit sections (A/B/C)
+                  - Numbered texts (1-10)
+                  - Passage boundaries
+                  - Question groups
+
+Phase 2: Section Processing (Parallel)
+Each Section → AI Prescanner → TTS Generator → Audio Chunks
+                    │               │
+              Structured      Multiple voices
+              tasks with      & pauses
+              timing info
+
+Final Assembly
+All Chunks → Audio Processor → Merge & Encode → MP3 Output
 ```
 
-### Processing Pipeline
+### Key Processing Steps
 
 1. **Document Extraction** - Extracts text from DOCX files
-2. **AI Analysis** - DeepSeek AI parses content into structured tasks
-   - Identifies sections, conversations, questions
-   - Auto-numbers conversations/questions in English
+2. **Phase 1: Intelligent Splitting** (NEW in v1.0.9)
+   - Analyzes document structure with DeepSeek AI
+   - Preserves original organization (Text 1-10, Section A/B/C)
+   - Auto-splits large sections (>2500 chars) by question groups
+   - Prevents JSON truncation errors on long documents
+3. **Phase 2: Section Analysis** - Each section processed independently
+   - Identifies conversations, questions, passages
+   - Auto-numbers content in English words
    - Detects repetition instructions ("twice", "two times")
    - Assigns appropriate voices and pause durations
-3. **TTS Generation** - Qwen TTS generates audio for each task
+4. **TTS Generation** - Qwen TTS generates audio for each task
    - Multiple voices: Ethan (man), Cherry (woman), Serena (narrator)
    - English-only output with number-to-word conversion
-4. **Audio Processing** - Merges chunks with proper pauses
+5. **Audio Processing** - Merges chunks with proper pauses
    - Structured pause system (0.8s to 10s)
    - Pure Python processing (no ffmpeg)
    - MP3 encoding with lameenc
+
+### Document Structure Support
+
+✅ **Explicit Sections** (e.g., listening_problem.docx)
+```
+Section A → Processed as one unit
+Section B → Processed as one unit  
+Section C → Auto-split into Passage 1 + Passage 2 (if >2500 chars)
+```
+
+✅ **Numbered Conversations** (e.g., Text 2.docx)
+```
+Text 1 → Individual section
+Text 2 → Individual section
+...
+Text 10 → Individual section
+```
+
+✅ **Mixed/Unstructured** - Falls back to intelligent paragraph chunking
 
 ## 📊 Pause Structure
 
@@ -287,10 +363,35 @@ python test_audio_processor.py
 # Test repetition detection
 python test_repetition.py
 
-# Full pipeline test
+# Full pipeline test with example files
 cd demo
-python pipeline.py ../example_inputs/sample_exam.docx
+python pipeline.py ../example_inputs/listening_problem.docx
+python pipeline.py ../example_inputs/Text\ 2.docx
 ```
+
+## 🆕 What's New in v1.0.9
+
+### Two-Phase Document Processing
+- **Phase 1**: Smart document splitting prevents token limit errors
+- **Phase 2**: Process each section independently
+- Handles documents of any length without JSON truncation
+
+### Intelligent Structure Preservation
+- ✅ Preserves explicit sections (Section A/B/C)
+- ✅ Preserves numbered texts (Text 1, Text 2, etc.)
+- ✅ Auto-detects passage boundaries by question number gaps
+- ✅ Only clusters content when truly no structure exists
+
+### Better Error Handling
+- Validates JSON responses before parsing
+- Attempts to repair truncated JSON automatically
+- Clearer error messages and logging
+
+### Desktop Application
+- Windows standalone executable (SimpleTTS.exe)
+- No Python installation required
+- Auto browser launch on startup
+- Saves output to Documents folder
 
 ## 📚 Documentation
 
@@ -304,14 +405,25 @@ python pipeline.py ../example_inputs/sample_exam.docx
 
 ### Common Issues
 
+**Windows Defender Warning (Desktop App)**
+- This is normal for new executables
+- Click "More info" → "Run anyway"
+- The app is safe (source code is public)
+
 **TTS API Errors**
 - Verify `QWEN3TTS_API_KEY_CN` is valid
 - Ensure using CN endpoint (not US)
 - Check API endpoint: `https://dashscope.aliyuncs.com/api/v1`
 
+**Document Too Long / JSON Errors**
+- v1.0.9+ handles this automatically via two-phase processing
+- If still occurring, document may have unusual formatting
+- Try splitting document manually into smaller sections
+
 **Import Errors**
 - Install all dependencies: `pip install -r requirements.txt`
 - Verify Python 3.10+ is installed
+- Desktop app users don't need Python
 
 **Empty Audio / No Sound**
 - Check that DOCX has proper content structure
@@ -320,8 +432,13 @@ python pipeline.py ../example_inputs/sample_exam.docx
 
 **Memory Issues**
 - Increase available memory (min 1GB recommended)
-- Process shorter documents
-- Use chunked processing for very long files
+- Desktop app: Close other programs
+- Two-phase processing helps with large documents
+
+**Desktop App Won't Start**
+- Check if port 8501 is already in use
+- Try closing browser and restarting app
+- Check Windows firewall settings
 
 ## 🤝 Contributing
 
@@ -347,6 +464,7 @@ For issues, questions, or feature requests:
 
 ---
 
-**Version**: 2.0  
+**Version**: 1.0.9  
 **Status**: Production Ready  
-**Last Updated**: January 18, 2026
+**Platform**: Windows (Desktop) | Windows/macOS/Linux (Python)  
+**Last Updated**: January 23, 2026

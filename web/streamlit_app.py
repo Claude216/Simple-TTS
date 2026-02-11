@@ -24,6 +24,8 @@ if parent_dir not in sys.path:
     sys.path.insert(0, parent_dir)
 
 from demo.pipeline import TTSPipeline
+from web.voice_config import VoiceMapping
+from web.voice_preview import render_voice_preview_tab, get_current_voice_mapping
 
 # Load environment variables (for local testing only - not used in production)
 load_dotenv()
@@ -199,6 +201,10 @@ if 'language' not in st.session_state:
     st.session_state.language = 'en'
 if 'custom_prompt' not in st.session_state:
     st.session_state.custom_prompt = ""
+if 'voice_mapping' not in st.session_state:
+    # Initialize voice mapping
+    config_path = os.path.join(os.path.dirname(__file__), 'voice_mapping.json')
+    st.session_state.voice_mapping = VoiceMapping(config_path)
 
 # Get current language translations
 t = TRANSLATIONS.get(st.session_state.language, TRANSLATIONS['en'])
@@ -318,7 +324,7 @@ with st.sidebar:
         st.info("ℹ️ " + t['keys_prompt'])
 
 # Main content
-tab1, tab2, tab3 = st.tabs([t['generate_tab'], t['features_tab'], t['help_tab']])
+tab1, tab2, tab3, tab4 = st.tabs([t['generate_tab'], '🎙️ Voice Preview', t['features_tab'], t['help_tab']])
 
 with tab1:
     st.header(t['upload_header'])
@@ -397,10 +403,14 @@ with tab1:
                         else:
                             config_path = os.path.join('demo', 'config.json')
                             
+                        # Get current voice mapping
+                        voice_mapping = st.session_state.voice_mapping.get_all_mappings()
+                        
                         pipeline = TTSPipeline(
                             config_path=config_path,
                             deepseek_api_key=deepseek_key,
-                            dashscope_api_key=qwen_key
+                            dashscope_api_key=qwen_key,
+                            voice_mapping=voice_mapping
                         )
                         
                         # Process document
@@ -657,6 +667,10 @@ with tab3:
         - Cherry: Standard female voice
         - Serena: Professional narrator voice
         """)
+
+with tab4:
+    # Voice Preview Tab
+    render_voice_preview_tab(st.session_state.voice_mapping, qwen_key)
 
 # Footer
 st.divider()

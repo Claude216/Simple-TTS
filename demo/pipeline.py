@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 class TTSPipeline:
     """Complete TTS audio generation pipeline"""
     
-    def __init__(self, config_path: str = 'config.json', deepseek_api_key: str = None, dashscope_api_key: str = None):
+    def __init__(self, config_path: str = 'config.json', deepseek_api_key: str = None, dashscope_api_key: str = None, voice_mapping: Dict[str, str] = None):
         """
         Initialize pipeline with configuration
         
@@ -45,6 +45,7 @@ class TTSPipeline:
             config_path: Path to configuration file
             deepseek_api_key: DeepSeek API key (optional, will use env var if not provided)
             dashscope_api_key: Dashscope/Qwen TTS API key (optional, will use env var if not provided)
+            voice_mapping: Optional custom voice mapping dict (e.g., {'man': 'Ethan', 'woman': 'Cherry', 'narrator': 'Serena'})
         """
         # Load environment variables from parent directory (root) or current directory
         env_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), '.env')
@@ -70,7 +71,7 @@ class TTSPipeline:
             
         # Initialize components
         self.prescanner = Prescanner(self.deepseek_api_key)
-        self.tts = RateLimitedTTS(self.dashscope_api_key, self.config)
+        self.tts = RateLimitedTTS(self.dashscope_api_key, self.config, voice_mapping)
         self.audio_processor = AudioProcessor()
         
         logger.info("Pipeline initialized successfully")

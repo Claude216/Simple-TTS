@@ -35,19 +35,21 @@ class TTSResult:
 class RateLimitedTTS:
     """TTS generator with rate limiting and retry logic"""
     
-    def __init__(self, api_key: str, config: Dict[str, Any]):
+    def __init__(self, api_key: str, config: Dict[str, Any], custom_voice_map: Dict[str, str] = None):
         """
         Initialize TTS generator
         
         Args:
             api_key: Dashscope API key
             config: Configuration dictionary
+            custom_voice_map: Optional custom voice mapping to override config
         """
         self.api_key = api_key
         self.config = config
         self.endpoint = config['tts']['endpoint']
         self.model = config['tts']['model']
-        self.voice_map = config['tts']['voice_map']
+        # Use custom voice mapping if provided, otherwise use config
+        self.voice_map = custom_voice_map if custom_voice_map else config['tts']['voice_map']
         self.base_delay = config['processing']['rate_limit_delay']
         self.max_retries = config['processing']['max_retries']
         self.max_chars = config['processing']['max_chars_per_tts_call']

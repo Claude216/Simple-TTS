@@ -8,6 +8,7 @@ import sys
 import streamlit as st
 from typing import Dict, Optional
 from pathlib import Path
+from dotenv import load_dotenv
 
 # Add parent directory to path
 parent_dir = os.path.dirname(os.path.dirname(__file__))
@@ -18,6 +19,19 @@ from web.voice_config import (
     AVAILABLE_VOICES, Voice, get_all_voices, 
     get_voices_by_category, get_sample_text, VoiceMapping
 )
+
+# Load environment variables from .env file
+load_dotenv()
+
+def get_api_key_from_env() -> Optional[str]:
+    """Get Qwen TTS API key from environment variables"""
+    # Try multiple environment variable names
+    api_key = (
+        os.getenv('QWEN3TTS_API_KEY_CN') or 
+        os.getenv('QWEN3TTS_API_KEY_US') or 
+        os.getenv('DASHSCOPE_API_KEY')
+    )
+    return api_key
 
 
 class VoicePreviewManager:
@@ -96,15 +110,19 @@ class VoicePreviewManager:
             return self.generate_sample(voice_id, api_key)
 
 
-def render_voice_preview_tab(voice_mapping: VoiceMapping, api_key: str):
+def render_voice_preview_tab(voice_mapping: VoiceMapping, api_key: str = None):
     """
     Render the voice preview tab in Streamlit
     
     Args:
         voice_mapping: VoiceMapping instance
-        api_key: Qwen TTS API key for generating samples
+        api_key: Qwen TTS API key for generating samples (optional, will load from .env if not provided)
     """
     st.header("🎙️ Voice Preview & Selection")
+    
+    # Get API key from parameter or environment
+    if not api_key:
+        api_key = get_api_key_from_env()
     
     # Initialize session state for voice samples
     if 'voice_samples' not in st.session_state:
@@ -204,8 +222,11 @@ def render_voice_preview_tab(voice_mapping: VoiceMapping, api_key: str):
     st.caption(f"Sample text: \"{get_sample_text()}\"")
     
     if not api_key:
-        st.warning("⚠️ Please enter your Qwen TTS API key in the sidebar to generate voice samples.")
+        st.warning("⚠️ No API key found. Please either:\n\n1. Add QWEN3TTS_API_KEY_CN to your .env file, or\n2. Enter your API key in the sidebar\n\nto generate voice samples.")
         return
+    else:
+        # Show info that API key was loaded
+        st.success("✅ API key loaded successfully! You can now generate voice samples.")
     
     # Create sample manager
     sample_manager = VoicePreviewManager()

@@ -669,8 +669,8 @@ with tab3:
         """)
 
 with tab4:
-    # Voice Preview Tab
-    render_voice_preview_tab(st.session_state.voice_mapping, qwen_key)
+    # Voice Preview Tab - API key will be loaded from .env automatically
+    render_voice_preview_tab(st.session_state.voice_mapping)
 
 # Footer
 st.divider()

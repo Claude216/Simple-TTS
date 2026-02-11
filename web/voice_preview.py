@@ -116,20 +116,9 @@ def render_voice_preview_tab(voice_mapping: VoiceMapping, api_key: str = None):
     
     Args:
         voice_mapping: VoiceMapping instance
-        api_key: Qwen TTS API key for generating samples (optional, will load from .env if not provided)
+        api_key: Qwen TTS API key (optional, not used anymore since samples are pre-generated)
     """
     st.header("🎙️ Voice Preview & Selection")
-    
-    # Get API key from parameter or environment
-    if not api_key:
-        api_key = get_api_key_from_env()
-    
-    # Initialize session state for voice samples
-    if 'voice_samples' not in st.session_state:
-        st.session_state.voice_samples = {}
-    
-    if 'generated_samples' not in st.session_state:
-        st.session_state.generated_samples = set()
     
     # Current mapping display
     st.subheader("Current Voice Mapping")
@@ -175,7 +164,7 @@ def render_voice_preview_tab(voice_mapping: VoiceMapping, api_key: str = None):
             "Select male voice",
             options=list(man_options.keys()),
             format_func=lambda x: man_options[x],
-            index=list(man_options.keys()).index(current_mapping.get('man', 'Ethan')),
+            index=list(man_options.keys()).index(current_mapping.get('man', 'Ethan')) if current_mapping.get('man', 'Ethan') in man_options else 0,
             key="man_voice_select",
             label_visibility="collapsed"
         )
@@ -187,7 +176,7 @@ def render_voice_preview_tab(voice_mapping: VoiceMapping, api_key: str = None):
             "Select female voice",
             options=list(woman_options.keys()),
             format_func=lambda x: woman_options[x],
-            index=list(woman_options.keys()).index(current_mapping.get('woman', 'Cherry')),
+            index=list(woman_options.keys()).index(current_mapping.get('woman', 'Cherry')) if current_mapping.get('woman', 'Cherry') in woman_options else 0,
             key="woman_voice_select",
             label_visibility="collapsed"
         )
@@ -199,7 +188,7 @@ def render_voice_preview_tab(voice_mapping: VoiceMapping, api_key: str = None):
             "Select narrator voice",
             options=list(narrator_options.keys()),
             format_func=lambda x: narrator_options[x],
-            index=list(narrator_options.keys()).index(current_mapping.get('narrator', 'Serena')),
+            index=list(narrator_options.keys()).index(current_mapping.get('narrator', 'Serena')) if current_mapping.get('narrator', 'Serena') in narrator_options else 0,
             key="narrator_voice_select",
             label_visibility="collapsed"
         )
@@ -220,16 +209,10 @@ def render_voice_preview_tab(voice_mapping: VoiceMapping, api_key: str = None):
     # Voice preview section
     st.subheader("Preview Available Voices")
     st.caption(f"Sample text: \"{get_sample_text()}\"")
+    st.info("🎵 Click play on any voice below to hear the sample audio")
     
-    if not api_key:
-        st.warning("⚠️ No API key found. Please either:\n\n1. Add QWEN3TTS_API_KEY_CN to your .env file, or\n2. Enter your API key in the sidebar\n\nto generate voice samples.")
-        return
-    else:
-        # Show info that API key was loaded
-        st.success("✅ API key loaded successfully! You can now generate voice samples.")
-    
-    # Create sample manager
-    sample_manager = VoicePreviewManager()
+    # Get samples directory
+    samples_dir = os.path.join(os.path.dirname(__file__), 'voice_samples')
     
     # Display voices in a grid
     voices = get_all_voices()
@@ -245,22 +228,14 @@ def render_voice_preview_tab(voice_mapping: VoiceMapping, api_key: str = None):
                 st.markdown(f"**{voice.name}**")
                 st.caption(f"{voice.gender.capitalize()} | {voice.description}")
                 
-                # Check if sample exists
-                sample_path = sample_manager.get_sample_path(voice.id)
+                # Check if pre-generated sample exists
+                sample_path = os.path.join(samples_dir, f"{voice.id}_sample.mp3")
                 
-                if sample_manager.sample_exists(voice.id):
-                    # Play existing sample
+                if os.path.exists(sample_path):
+                    # Play pre-generated sample
                     st.audio(sample_path, format='audio/mp3')
                 else:
-                    # Generate button
-                    if st.button(f"▶️ Generate Sample", key=f"gen_{voice.id}"):
-                        with st.spinner("Generating..."):
-                            generated_path = sample_manager.generate_sample(voice.id, api_key)
-                            if generated_path:
-                                st.session_state.generated_samples.add(voice.id)
-                                st.rerun()
-                            else:
-                                st.error("Failed to generate")
+                    st.warning("⚠️ Sample not available")
                 
                 # Show tags
                 tags_str = ", ".join(voice.tags[:3])

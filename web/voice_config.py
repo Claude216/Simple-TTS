@@ -106,24 +106,9 @@ AVAILABLE_VOICES: Dict[str, Voice] = {
         category="male",
         tags=["calm", "steady"]
     ),
-    "Uncle_Fu": Voice(
-        id="Uncle_Fu",
-        name="Uncle Fu",
-        gender="male",
-        description="Seasoned male voice with a low, mellow timbre",
-        category="male",
-        tags=["mature", "low", "mellow"]
-    ),
-    
-    # Additional Voices (for future expansion)
-    "One_Anna": Voice(
-        id="One_Anna",
-        name="Anna",
-        gender="female",
-        description="Clear female voice, good for announcements",
-        category="female",
-        tags=["clear", "announcement"]
-    ),
+    # Note: Uncle_Fu and One_Anna are not supported by the API
+    # "Uncle_Fu": Voice(...),
+    # "One_Anna": Voice(...),
 }
 
 

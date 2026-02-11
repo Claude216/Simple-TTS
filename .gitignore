@@ -232,6 +232,6 @@ demo/test/test_*.json
 streamlit_outputs/
 streamlit_outputs/
 
-# Voice preview samples
-web/voice_samples/
+# Voice preview samples - now included in repo
+# web/voice_samples/
 web/voice_mapping.json

@@ -10,6 +10,11 @@ import time
 from typing import Dict, List, Any, Optional
 from openai import OpenAI
 
+try:
+    from .structure_parser import split_sections
+except ImportError:
+    from structure_parser import split_sections
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -89,10 +94,44 @@ class Prescanner:
     def _split_into_sections(self, text_content: str) -> List[Dict[str, str]]:
         """
         Phase 1: Split document into manageable sections
-        
+
+        Tries deterministic splitting first (explicit Section A/B/C or
+        Text N markers); only falls back to an AI call when the document
+        has no recognizable structure.
+
         Args:
             text_content: Full document text
-            
+
+        Returns:
+            List of section dictionaries with metadata
+        """
+        sections = split_sections(text_content)
+        if sections:
+            logger.info(f"Deterministic splitting produced {len(sections)} sections (no AI call needed)")
+            return self._enforce_section_size_limit(sections)
+
+        logger.info("Falling back to AI-based section splitting")
+        return self._ai_split_into_sections(text_content)
+
+    def _enforce_section_size_limit(self, sections: List[Dict[str, str]], max_chars: int = 2500) -> List[Dict[str, str]]:
+        """Split any oversized sections further so Phase 2 responses fit token limits"""
+        final_sections = []
+        for section in sections:
+            if len(section['content']) > max_chars:
+                logger.warning(f"Section '{section['metadata'].get('section_title', 'Unknown')}' is too large ({len(section['content'])} chars), splitting further")
+                final_sections.extend(self._split_large_section(section))
+            else:
+                final_sections.append(section)
+        return final_sections
+
+    def _ai_split_into_sections(self, text_content: str) -> List[Dict[str, str]]:
+        """
+        AI fallback for Phase 1: ask DeepSeek for a splitting strategy when
+        the document has no explicit structure markers
+
+        Args:
+            text_content: Full document text
+
         Returns:
             List of section dictionaries with metadata
         """
@@ -274,17 +313,8 @@ Analyze the structure and provide the splitting strategy."""
                 sections = self._fallback_chunk_by_size(text_content)
             
             # Validate section sizes and further split if too large
-            final_sections = []
-            for section in sections:
-                if len(section['content']) > 2500:  # Too large, split further
-                    logger.warning(f"Section '{section['metadata'].get('section_title', 'Unknown')}' is too large ({len(section['content'])} chars), splitting further")
-                    sub_sections = self._split_large_section(section)
-                    final_sections.extend(sub_sections)
-                else:
-                    final_sections.append(section)
-            
-            return final_sections
-            
+            return self._enforce_section_size_limit(sections)
+
         except Exception as e:
             logger.warning(f"Section splitting failed: {e}, treating as single section")
             return [{

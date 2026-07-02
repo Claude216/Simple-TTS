@@ -7,6 +7,11 @@ from docx2python import docx2python
 from typing import Dict, List, Any
 import logging
 
+try:
+    from .structure_parser import normalize_text
+except ImportError:
+    from structure_parser import normalize_text
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -38,14 +43,17 @@ class DocumentExtractor:
             logger.info(f"Extracting document: {self.docx_path}")
             self.doc_result = docx2python(self.docx_path)
             
-            # Get full text
-            body_text = self.doc_result.text
-            
+            # Get full text and clean up extraction artifacts (hyphenation
+            # breaks, spaced times, media markers, tabs, excess blank lines)
+            raw_text = self.doc_result.text
+            body_text = normalize_text(raw_text)
+
             # Get structured content
             document_structure = self.doc_result.document
-            
+
             extraction_result = {
                 'text': body_text,
+                'raw_text': raw_text,
                 'structure': document_structure,
                 'metadata': {
                     'source': self.docx_path,
